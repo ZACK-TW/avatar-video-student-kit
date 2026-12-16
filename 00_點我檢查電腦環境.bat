@@ -44,13 +44,43 @@ if %BROWSER_FOUND%==1 (
   set MISSING=1
 )
 
+:: 4. 檢查 Whisper（CLI 或 Python 模組）
+set WHISPER_FOUND=0
+where whisper >nul 2>nul && set WHISPER_FOUND=1
+where faster-whisper >nul 2>nul && set WHISPER_FOUND=1
+where whisper-cli >nul 2>nul && set WHISPER_FOUND=1
+if !WHISPER_FOUND!==0 (
+  python -c "import faster_whisper" >nul 2>nul && set WHISPER_FOUND=1
+)
+if !WHISPER_FOUND!==0 (
+  python -c "import whisper" >nul 2>nul && set WHISPER_FOUND=1
+)
+if !WHISPER_FOUND!==1 (
+  echo [OK] Whisper 語音轉字幕工具已安裝
+) else (
+  echo [X] 缺少 Whisper（自動轉字幕與時間軸用）
+  echo     建議交由 AI 協助安裝：pip install faster-whisper
+  set MISSING=1
+)
+
+:: 5. 檢查 Whisper Large 模型快取
+set LARGE_MODEL_FOUND=0
+for /d %%d in ("%USERPROFILE%\.cache\huggingface\hub\models--*whisper*large*") do set LARGE_MODEL_FOUND=1
+if exist "%USERPROFILE%\.cache\whisper\large*.pt" set LARGE_MODEL_FOUND=1
+if !LARGE_MODEL_FOUND!==1 (
+  echo [OK] Whisper Large 模型已下載於本機快取
+) else (
+  echo [!] 尚未在預設快取找到 Whisper Large 模型（large-v3-turbo / large-v3）
+  echo     可在對話中請 AI 幫你下載並測試（約 1.5~3 GB；若已有 .srt 字幕檔可略過）
+)
+
 echo.
 echo ----------------------------------------------------
 if %MISSING%==0 (
-  echo 全部綠燈！你可以直接用 Antigravity / Codex / Claude Code
-  echo 打開這個資料夾，對 AI 說：「我把檔案放好了，幫我做影片」
+  echo 核心工具皆已就位！你可以直接用 Antigravity / Codex / Claude Code
+  echo 打開這個資料夾，對 AI 說：「開始」或「有一支新影片要規劃製作」
 ) else (
-  echo 請先安裝上面標記 [X] 的項目（安裝完請重開視窗再點一次本檔確認）。
+  echo 發現標記 [X] 的項目：你可以直接把結果交給 AI，請 AI 協助安裝！
 )
 echo ----------------------------------------------------
 echo.
