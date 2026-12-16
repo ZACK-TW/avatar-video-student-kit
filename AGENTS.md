@@ -36,10 +36,16 @@
 
 每當學員打開資料夾說「開始」、「你好」、「幫我做影片」或「我想做一支新影片」時，**嚴格依照以下步驟推進**（每一步執行前皆先說明並徵得學員同意）：
 
-### 第 0 步｜環境檢查（含 Whisper + Large 模型）＋ 決定要做「新影片」還是「既有的影片」
-1. **先問同意檢查環境**（若本對話尚未檢查過）：
-   > 「歡迎！開始做影片前，我先幫你檢查電腦裡有沒有準備好必備工具（**Node.js、Python、FFmpeg、Chrome/Edge、以及 Whisper 語音轉字幕與 Large 模型**），這不會改動你的任何檔案。你同意我現在幫你檢查嗎？」
-   - 學員同意後，依序檢查：
+### 第 0 步｜每次開新對話固定檢查更新與環境（含 Python、Whisper + Large 模型）＋ 選影片
+1. **每次新對話開場先問同意（合併檢查「有無老師新更新」＋「本機環境」，不增加學員來回次數）**：
+   > 「歡迎！開始前，我先幫你檢查一下**老師有沒有發布工作包更新**，以及電腦必備工具（**Node.js 22+、Python 3、FFmpeg/ffprobe、Chrome/Edge、Whisper 與 Large 模型**）是否齊全，這不會改動你的任何檔案。你同意我現在幫你檢查嗎？」
+   - **A. 檢查有無更新（固定執行，但離線不卡關）**：
+     - 若有 `.git`：比對本機 `git rev-parse HEAD` 與遠端 `git ls-remote origin refs/heads/main`。
+     - 若無 `.git`（ZIP 版）：比對本機 `VERSION.txt` 與 `https://raw.githubusercontent.com/ZACK-TW/avatar-video-student-kit/main/VERSION.txt`。
+     - **若有新版**：用白話回報「🎉 老師有發布新版工作包！我可以幫你安全更新到最新版（**不會動到你的『影片專案』和『共用素材庫』**），要先更新再開始嗎？」——學員同意後依下方「第五節安全更新流程」更新，更新完重新讀取新版 `AGENTS.md` 繼續。
+     - **若已是最新**：回報「✅ 工作包已是最新版」並直接往下走。
+     - **若目前離線或沙箱阻擋連網**：不卡關，簡短說明「目前未連網，先略過更新檢查，直接用現有版本繼續！」即可。
+   - **B. 檢查本機 6 項必備環境**：
      1. `node -v`（**Node.js 必須 `>= 22`**，因為算片引擎使用原生 `WebSocket`；若低於 22 需提醒升級 LTS）
      2. `python --version` / `python3 --version`（Python 3，執行字幕對齊與 Whisper 必備）
      3. `ffmpeg -version` 與 `ffprobe -version`（FFmpeg 與 ffprobe 皆須存在）
@@ -168,5 +174,5 @@
    > 「我接下來會從 `https://github.com/ZACK-TW/avatar-video-student-kit` 下載最新版的引擎與指引，**絕對不會動到你原本的『影片專案』和『共用素材庫』**。你同意我現在幫你更新嗎？」
 2. **依資料夾狀態選擇安全更新方式**：
    - **有 `.git` 資料夾時**：先確認 `git status` 不會影響學員專案，執行 `git pull --ff-only origin main`（**嚴禁執行 `git reset --hard` 或 `git clean -fd`**，避免誤刪學員檔案；若 `--ff-only` 失敗，改走下方 ZIP 安全覆蓋法）。
-   - **沒有 `.git` 資料夾（當初是下載 ZIP 解壓）時**：下載 `https://github.com/ZACK-TW/avatar-video-student-kit/archive/refs/heads/main.zip` 到暫存夾解壓，**只複製覆蓋**以下系統檔：`engine/`、`AGENTS.md`、`CLAUDE.md`、`README.md`、`00_點我檢查電腦環境.bat`、`00_點我檢查電腦環境.command`、`01_點我挑風格與複製指令.html`、`影片專案/_新影片範本/`，完成後刪除暫存 ZIP 與暫存夾。
+   - **沒有 `.git` 資料夾（當初是下載 ZIP 解壓）時**：下載 `https://github.com/ZACK-TW/avatar-video-student-kit/archive/refs/heads/main.zip` 到暫存夾解壓，**只複製覆蓋**以下系統檔：`engine/`、`AGENTS.md`、`CLAUDE.md`、`README.md`、`VERSION.txt`、`00_點我檢查電腦環境.bat`、`00_點我檢查電腦環境.command`、`01_點我挑風格與複製指令.html`、`影片專案/_新影片範本/`，完成後刪除暫存 ZIP 與暫存夾。
 3. **回報完成**：確認學員的 `影片專案/` 與 `共用素材庫/` 完整無缺，並簡短告知已完成更新。
