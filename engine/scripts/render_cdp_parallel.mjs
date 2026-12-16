@@ -34,15 +34,24 @@ function findFfmpeg() {
 function findBrowser() {
   const candidates = [
     process.env.CHROME_PATH,
+    // Windows
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    // macOS
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    // Linux
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
   ].filter(Boolean);
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }
-  throw new Error('找不到本機 Chrome 或 Edge 瀏覽器，請設定 CHROME_PATH。');
+  throw new Error('找不到本機 Chrome 或 Edge 瀏覽器，請安裝 Google Chrome 或設定環境變數 CHROME_PATH。');
 }
 
 const FFMPEG_BIN = findFfmpeg();

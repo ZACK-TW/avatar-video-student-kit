@@ -17,3 +17,7 @@
    - **第 3 步｜確認風格**：優先看 `影片專案/<片名>/02_這支影片的風格參考圖/`；沒圖再看 `共用素材庫/常用風格參考圖/`；都沒有才由 AI 推薦 3 個方向（並問要不要幫忙打開風格圖鑑）。
    - **第 4 步｜先出 3 張定裝預覽圖**：問同意後產出到該片的 `03_AI預覽截圖確認區/`，主動問要不要幫忙打開資料夾看圖，**停下等學員確認**。
    - **第 5 步｜先問解析度再算片**：**絕對不要自己決定解析度**，先問學員要 `720p` 還是 `1080p` 並確認同意後，再算片輸出到該片的 `04_完成影片在這裡/`，完成後問要不要幫忙播放。
+4. **Claude Code 專屬環境與沙箱注意事項**：
+   - **Windows 底層是 Git Bash**（非 PowerShell）：開資料夾／開圖鑑／播影片請用 `explorer.exe` 或 `cmd.exe /c start ""`（macOS 用 `open`），不要用 PowerShell 專用語法（如 `Start-Process`）。
+   - **Chrome CDP 算片需要本機 `127.0.0.1` 埠與系統暫存夾**：若在 macOS / Linux 開啟沙箱模式導致 `render-video`、連網或安裝工具被擋，請用白話說明原因並請求學員核准在沙箱外執行（**不得靜默降級成靜態圖**）。
+   - **本機引擎位置**：所有 CLI 與零依賴引擎都在 `engine/`（`node engine/scripts/v2_cli.mjs ...`），中文字型在 `engine/assets/fonts/`，`engine/scripts/render_cdp_parallel.mjs` 已支援 Windows / macOS / Linux 的 Chrome 與 Edge 自動偵測。

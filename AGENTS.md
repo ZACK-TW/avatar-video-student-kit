@@ -128,3 +128,23 @@
 - **共通資源零重複**：`engine/` 與 `共用素材庫/` 永遠留在最外層，單支影片工程以相對路徑引用（例如從 `影片專案/<片名>/_工作檔_AI自動管理/index.html` 引用 `../../../engine/assets/lib/...` 與 `../../../engine/assets/fonts/...`），切勿重複複製。
 - **細節手冊按需查閱**：`engine/references/presenter-avatar-pipeline.md`、`editorial-style-atlas.md`、`editorial-poster-craft.md`、`color-system-v2.md`、`mg-motion-kits.md`。
 - **進度接力**：每次階段推進後更新 `影片專案/<片名>/_工作檔_AI自動管理/STATUS.md`，方便學員跨對話接續或同時管理多支影片。
+
+---
+
+## 四、不同 AI 工具的沙箱、權限與系統差異應對（Antigravity × Codex × Claude Code）
+
+本製程核心算片（`render-video` / `export-alpha`）會啟動**本機無頭 Chrome/Edge**、綁定 **`127.0.0.1` 本機 CDP 除錯埠**，並於**系統暫存目錄（`%TEMP%` / `/tmp`）**建立臨時設定檔（完成後自動清除）。此外，安裝工具（`winget`/`brew`）與幫學員開啟資料夾／瀏覽器／播放影片也會接觸系統層。請依你目前運行的平台遵守以下處理原則：
+
+1. **Codex（預設 `workspace-write` 沙箱）**：
+   - 預設沙箱會阻擋：**連網下載 GitHub、執行 `winget`/`brew` 安裝、啟動本機 Chrome CDP（`127.0.0.1`）、寫入系統 `%TEMP%`、以及開啟視窗（Explorer/Finder/瀏覽器）**。
+   - **處理方式**：遇到上述動作時，直接向平台請求**沙箱外執行權限（escalated permission）**，並先用白話提醒學員：「接下來畫面如果跳出權限確認視窗，請按『允許（Approve）』，這是為了啟動你電腦裡的 Chrome 幫我們把畫面算成影片喔！」
+   - 若沙箱仍明確拒絕且無法提權，**絕不可靜默降級成靜態圖**，請用白話請學員在 Codex 權限設定暫時切換成 **Full Access**（或在終端機貼上你給的一行指令執行）。
+2. **Claude Code（CLI / VS Code / Desktop）**：
+   - **Windows 預設殼層是 Git Bash（非 PowerShell）**：開啟資料夾或影片時，Windows 請用 `explorer.exe "<路徑>"` 或 `cmd.exe /c start "" "<路徑>"`，macOS 用 `open "<路徑>"`；避免直接執行 PowerShell 專用語法（如 `Start-Process`）。
+   - **macOS / Linux 沙箱（Seatbelt / bubblewrap）**：若啟動 Chrome CDP（`127.0.0.1`）或寫入 `/tmp` 被沙箱擋住，請向學員說明原因並請求核准關閉該指令的沙箱限制後再執行。
+3. **Antigravity**：
+   - **Windows 預設殼層是 Windows PowerShell 5.1**：不可使用 `&&` 串接指令，請用 `;` 分隔並檢查 `$LASTEXITCODE`；開啟資料夾或影片可用 `Start-Process "<路徑>"`（macOS 用 `open`）。
+   - 若工具跳出指令執行確認，提前用白話向學員說明該指令的用途再請他點確認。
+4. **跨作業系統相容（Windows / macOS）**：
+   - `engine/scripts/render_cdp_parallel.mjs` 已內建自動偵測 Windows、macOS 與 Linux 的 Chrome / Edge 路徑；若學員裝在非預設位置，再設定 `CHROME_PATH` 環境變數即可。
+   - 絕對不要在指令裡寫死個人磁碟路徑（如 `C:\Users\user\...`），一律使用專案相對路徑。
