@@ -7,11 +7,19 @@ echo ""
 
 MISSING=0
 
-# 1. Node.js
+# 1. Node.js (>= 22)
 if command -v node >/dev/null 2>&1; then
-  echo "[OK] Node.js 已安裝：$(node -v)"
+  NODE_VER=$(node -v)
+  NODE_MAJOR=$(echo "$NODE_VER" | sed 's/^v//' | cut -d. -f1)
+  if [ "$NODE_MAJOR" -ge 22 ] 2>/dev/null; then
+    echo "[OK] Node.js 已安裝：$NODE_VER"
+  else
+    echo "[X] Node.js 版本過舊：$NODE_VER（本製程需要 v22 以上）"
+    echo "    建議升級：brew install node  或至 https://nodejs.org 下載 LTS 版"
+    MISSING=1
+  fi
 else
-  echo "[X] 缺少 Node.js"
+  echo "[X] 缺少 Node.js（需要 v22 以上）"
   echo "    建議安裝：brew install node  或至 https://nodejs.org 下載 LTS 版"
   MISSING=1
 fi
@@ -25,11 +33,11 @@ else
   MISSING=1
 fi
 
-# 3. FFmpeg
-if command -v ffmpeg >/dev/null 2>&1; then
-  echo "[OK] FFmpeg 已安裝"
+# 3. FFmpeg 與 ffprobe
+if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+  echo "[OK] FFmpeg 與 ffprobe 已安裝"
 else
-  echo "[X] 缺少 FFmpeg（合成影片必備）"
+  echo "[X] 缺少 FFmpeg 或 ffprobe（合成影片與讀取音檔時長必備）"
   echo "    建議安裝：brew install ffmpeg"
   MISSING=1
 fi

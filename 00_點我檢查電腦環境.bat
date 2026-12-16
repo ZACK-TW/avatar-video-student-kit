@@ -9,13 +9,20 @@ echo.
 
 set MISSING=0
 
-:: 1. 檢查 Node.js
+:: 1. 檢查 Node.js (>= 22)
 where node >nul 2>nul
 if %errorlevel%==0 (
   for /f "tokens=*" %%v in ('node -v') do set NODE_VER=%%v
-  echo [OK] Node.js 已安裝：!NODE_VER!
+  for /f "tokens=1 delims=." %%m in ("!NODE_VER:v=!") do set NODE_MAJOR=%%m
+  if !NODE_MAJOR! GEQ 22 (
+    echo [OK] Node.js 已安裝：!NODE_VER!
+  ) else (
+    echo [X] Node.js 版本過舊：!NODE_VER!（本製程需要 v22 以上）
+    echo     升級指令：winget install OpenJS.NodeJS.LTS
+    set MISSING=1
+  )
 ) else (
-  echo [X] 缺少 Node.js
+  echo [X] 缺少 Node.js（需要 v22 以上）
   echo     安裝指令：winget install OpenJS.NodeJS.LTS
   set MISSING=1
 )
@@ -35,12 +42,13 @@ if !PY_FOUND!==1 (
   set MISSING=1
 )
 
-:: 3. 檢查 FFmpeg
-where ffmpeg >nul 2>nul
-if %errorlevel%==0 (
-  echo [OK] FFmpeg 已安裝
+:: 3. 檢查 FFmpeg 與 ffprobe
+set FF_OK=0
+where ffmpeg >nul 2>nul && where ffprobe >nul 2>nul && set FF_OK=1
+if !FF_OK!==1 (
+  echo [OK] FFmpeg 與 ffprobe 已安裝
 ) else (
-  echo [X] 缺少 FFmpeg（合成影片必備）
+  echo [X] 缺少 FFmpeg 或 ffprobe（合成影片與讀取音檔時長必備）
   echo     安裝指令：winget install Gyan.FFmpeg
   set MISSING=1
 )
