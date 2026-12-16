@@ -16,7 +16,16 @@ else
   MISSING=1
 fi
 
-# 2. FFmpeg
+# 2. Python 3
+if command -v python3 >/dev/null 2>&1; then
+  echo "[OK] Python 已安裝：$(python3 --version)"
+else
+  echo "[X] 缺少 Python 3（執行字幕對齊與 Whisper 必備）"
+  echo "    建議安裝：brew install python"
+  MISSING=1
+fi
+
+# 3. FFmpeg
 if command -v ffmpeg >/dev/null 2>&1; then
   echo "[OK] FFmpeg 已安裝"
 else

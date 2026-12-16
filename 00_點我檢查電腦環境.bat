@@ -20,7 +20,22 @@ if %errorlevel%==0 (
   set MISSING=1
 )
 
-:: 2. 檢查 FFmpeg
+:: 2. 檢查 Python 3
+set PY_FOUND=0
+where python >nul 2>nul
+if %errorlevel%==0 (
+  for /f "tokens=*" %%v in ('python --version 2^>^&1') do set PY_VER=%%v
+  echo !PY_VER! | findstr /i "Python 3" >nul && set PY_FOUND=1
+)
+if !PY_FOUND!==1 (
+  echo [OK] Python 已安裝：!PY_VER!
+) else (
+  echo [X] 缺少 Python 3（執行字幕對齊與 Whisper 必備）
+  echo     安裝指令：winget install Python.Python.3.12
+  set MISSING=1
+)
+
+:: 3. 檢查 FFmpeg
 where ffmpeg >nul 2>nul
 if %errorlevel%==0 (
   echo [OK] FFmpeg 已安裝

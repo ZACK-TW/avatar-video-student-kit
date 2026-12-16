@@ -38,15 +38,16 @@
 
 ### 第 0 步｜環境檢查（含 Whisper + Large 模型）＋ 決定要做「新影片」還是「既有的影片」
 1. **先問同意檢查環境**（若本對話尚未檢查過）：
-   > 「歡迎！開始做影片前，我先幫你檢查電腦裡有沒有準備好必備工具（**Node.js、FFmpeg、Chrome/Edge、以及 Whisper 語音轉字幕與 Large 模型**），這不會改動你的任何檔案。你同意我現在幫你檢查嗎？」
+   > 「歡迎！開始做影片前，我先幫你檢查電腦裡有沒有準備好必備工具（**Node.js、Python、FFmpeg、Chrome/Edge、以及 Whisper 語音轉字幕與 Large 模型**），這不會改動你的任何檔案。你同意我現在幫你檢查嗎？」
    - 學員同意後，依序檢查：
      1. `node -v`（Node.js）
-     2. `ffmpeg -version`（FFmpeg）
-     3. Chrome / Edge 瀏覽器路徑
-     4. **Whisper 執行入口**：檢查 PATH 是否有 `whisper` / `faster-whisper` / `whisper-cli`，或 Python 是否已裝 `faster_whisper` / `whisper` 模組。
-     5. **Whisper Large 模型**：檢查本機快取是否已有 `large` 等級模型（例如 `~/.cache/huggingface/hub/` 內的 `*whisper*large*`、`~/.cache/whisper/large*.pt`，或 `ggml-large*.bin`）。
+     2. `python --version` / `python3 --version`（Python 3，執行字幕對齊與 Whisper 必備）
+     3. `ffmpeg -version`（FFmpeg）
+     4. Chrome / Edge 瀏覽器路徑
+     5. **Whisper 執行入口**：檢查 PATH 是否有 `whisper` / `faster-whisper` / `whisper-cli`，或 Python 是否已裝 `faster_whisper` / `whisper` 模組。
+     6. **Whisper Large 模型**：檢查本機快取是否已有 `large` 等級模型（例如 `~/.cache/huggingface/hub/` 內的 `*whisper*large*`、`~/.cache/whisper/large*.pt`，或 `ggml-large*.bin`）。
    - **若缺少工具或 Large 模型**：用白話說明缺什麼、為什麼需要，再問同意才安裝：
-     - 缺 Node.js / FFmpeg：問「我可以直接幫你執行安裝指令（Windows 用 `winget` / Mac 用 `brew`），你同意我幫你裝嗎？」
+     - 缺 Node.js / Python / FFmpeg：問「我可以直接幫你執行安裝指令（Windows 用 `winget` / Mac 用 `brew`），你同意我幫你裝嗎？」（Windows 安裝 Python 建議 `winget install Python.Python.3.12`；Mac 建議 `brew install python`）。
      - 缺 Whisper 或 Large 模型：先提醒模型較大，問「為了把你的 Avatar 聲音自動轉成精準的繁體中文字幕與時間軸，需要安裝 **Whisper** 並下載 **Large 模型**（建議 `large-v3-turbo` 或 `large-v3`，大小約 1.5～3 GB，第一次下載需要幾分鐘）。你同意我現在幫你安裝並測試跑一次嗎？（如果你手邊已經有 `.srt` 字幕檔，也可以先略過下載）」
      - 學員同意後，安裝 `faster-whisper`（或 `openai-whisper`）並預載 `large-v3-turbo` / `large-v3` 模型，確認可正常載入且不報錯才回報綠燈。
 2. **確認要操作哪一支影片**：掃描 `影片專案/`（排除 `_新影片範本`）：
