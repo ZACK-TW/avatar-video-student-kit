@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Programmatic Video Studio v6 — 通用零依賴動效工作臺</title>
+<style>
+  :root { --bg: #12141a; --panel: #1b1e27; --border: #2c3140; --ink: #f1eee6; --muted: #98a0b0; --accent: #c94735; --ok: #2ea043; --warn: #d29922; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: 48px 1fr 196px; grid-template-columns: 1fr 310px; background: var(--bg); color: var(--ink); font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  header h1 { margin: 0; font-size: 15px; display: flex; gap: 10px; align-items: center; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #262b38; color: var(--muted); }
+  .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; overflow: hidden; background: #0e1015; }
+  .viewport { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #000; }
+  iframe { width: 100%; height: 100%; border: none; background: transparent; }
+  .inspector { background: var(--panel); border-left: 1px solid var(--border); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .inspector h2 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  input[type="text"], input[type="number"], input[type="color"] { background: #14171f; color: var(--ink); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+  button { background: #272c3a; color: var(--ink); border: 1px solid #3a4154; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 12px; }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .timeline { grid-column: 1 / 3; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .transport { display: flex; align-items: center; gap: 12px; }
+  .transport input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .tracks { display: flex; flex-direction: column; gap: 6px; overflow-x: auto; }
+  .track-row { display: flex; align-items: center; gap: 8px; }
+  .track-label { width: 64px; font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .track-lane { flex: 1; height: 28px; background: #14171f; border: 1px solid var(--border); border-radius: 5px; display: flex; gap: 3px; padding: 2px; overflow: hidden; }
+  .clip { height: 100%; border-radius: 4px; padding: 0 8px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; white-space: nowrap; overflow: hidden; background: #293245; border: 1px solid #3b4863; }
+  .clip.active { border-color: var(--accent); background: #3b2427; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .dot.warn { background: var(--warn); }
+  .status-msg { font-size: 11px; color: #7ee787; min-height: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmatic Video Studio v6 工作臺 <span class="pill" id="projTitle">載入中</span> <span class="pill">overrides.json 雙寫解耦</span></h1>
+  <div style="display:flex;gap:8px;">
+    <button id="btnCopyAlpha">複製透明匯出指令</button>
+    <button class="primary" id="btnSave">儲存 overrides.json</button>
+  </div>
+</header>
+
+<section class="stage">
+  <div class="viewport"><iframe id="stageFrame" src="about:blank"></iframe></div>
+</section>
+
+<aside class="inspector">
+  <h2>語境參數微調（人類專屬）</h2>
+  <label>目前選中鏡頭 <input id="selShot" type="text" readonly /></label>
+  <label>主標題覆寫 (title) <input id="ovTitle" type="text" placeholder="留空沿用原始碼預設" /></label>
+  <label>副標題覆寫 (subtitle) <input id="ovSubtitle" type="text" placeholder="留空沿用原始碼預設" /></label>
+  <label>強調色覆寫 (accent) <input id="ovAccent" type="color" value="#b02e22" /></label>
+  <label>字級倍率 (fontScale) <input id="ovScale" type="number" step="0.05" min="0.5" max="2.0" value="1.0" /></label>
+  <label>微調位移 X / Y (px)
+    <div style="display:flex;gap:6px;">
+      <input id="ovDx" type="number" value="0" style="width:50%;" />
+      <input id="ovDy" type="number" value="0" style="width:50%;" />
+    </div>
+  </label>
+  <div class="status-msg" id="saveStatus"></div>
+  <h2>審片 Issue 列表</h2>
+  <div id="issueList" style="font-size:12px;color:var(--muted);">目前無未清 Issue</div>
+</aside>
+
+<section class="timeline">
+  <div class="transport">
+    <button id="btnPlay">播放</button>
+    <input id="scrubber" type="range" min="0" max="119" value="0" />
+    <span id="frameReadout" style="font-family:monospace;font-size:12px;">F0000 / 0120</span>
+  </div>
+  <div class="tracks">
+    <div class="track-row"><div class="track-label">鏡頭軌</div><div class="track-lane" id="shotLane"></div></div>
+    <div class="track-row"><div class="track-label">字幕軌</div><div class="track-lane" id="subLane"><div class="clip" style="flex:1;background:#1e2923;border-color:#2e4a38;">依 timing.json / SRT 字級同步</div></div></div>
+    <div class="track-row"><div class="track-label">音訊／音效</div><div class="track-lane" id="sfxLane"><div class="clip" style="flex:1;background:#2a2233;border-color:#443458;">主軸人聲 + AcousticSynth / mgaudio 事件軌</div></div></div>
+  </div>
+</section>
+
+<script>
+(async function () {
+  const meta = await (await fetch('/api/meta')).json();
+  const proj = meta.project || {};
+  const shots = proj.shots || proj.scenes || [{ id: 'S01', startFrame: 0, frames: 120 }];
+  const totalFrames = Number(proj.durationFrames || shots.reduce((a, s) => a + (s.frames || s.durationFrames || 90), 0) || 120);
+  let overrides = meta.overrides || {};
+  let activeShotId = shots[0]?.id || 'S01';
+  let curFrame = 0;
+  let playing = false;
+
+  document.getElementById('projTitle').textContent = `${proj.title || 'Project'} · ${proj.width || 1280}x${proj.height || 720}@${proj.fps || 30}fps`;
+  const scrubber = document.getElementById('scrubber');
+  scrubber.max = String(Math.max(1, totalFrames - 1));
+
+  const iframe = document.getElementById('stageFrame');
+  if (meta.entryUrl) iframe.src = meta.entryUrl + (meta.entryUrl.includes('?') ? '&render=1' : '?render=1');
+
+  function seek(f) {
+    curFrame = Math.max(0, Math.min(totalFrames - 1, Math.round(f)));
+    scrubber.value = String(curFrame);
+    document.getElementById('frameReadout').textContent = `F${String(curFrame).padStart(4, '0')} / ${String(totalFrames).padStart(4, '0')}`;
+    try {
+      const w = iframe.contentWindow;
+      if (w) {
+        w.__PV_OVERRIDES__ = overrides;
+        if (typeof w.renderFrame === 'function') w.renderFrame(curFrame);
+      }
+    } catch {}
+  }
+
+  function loadShotInspector(sid) {
+    activeShotId = sid;
+    const ov = overrides[sid] || {};
+    document.getElementById('selShot').value = sid;
+    document.getElementById('ovTitle').value = ov.title || '';
+    document.getElementById('ovSubtitle').value = ov.subtitle || '';
+    document.getElementById('ovAccent').value = ov.accent || '#b02e22';
+    document.getElementById('ovScale').value = ov.fontScale ?? 1.0;
+    document.getElementById('ovDx').value = ov.dx ?? 0;
+    document.getElementById('ovDy').value = ov.dy ?? 0;
+    document.querySelectorAll('#shotLane .clip').forEach((el) => el.classList.toggle('active', el.dataset.id === sid));
+  }
+
+  const shotLane = document.getElementById('shotLane');
+  shots.forEach((s) => {
+    const nf = s.frames || s.durationFrames || 90;
+    const el = document.createElement('div');
+    el.className = 'clip';
+    el.dataset.id = s.id;
+    el.style.flex = String(nf);
+    el.innerHTML = `<span>${s.id} (${nf}f)</span><span class="dot ${s.status === 'placeholder' ? 'warn' : ''}"></span>`;
+    el.onclick = () => { loadShotInspector(s.id); seek(s.startFrame || 0); };
+    shotLane.appendChild(el);
+  });
+  loadShotInspector(activeShotId);
+
+  const issues = (meta.pipeline && meta.pipeline.issues) || [];
+  if (issues.length) {
+    document.getElementById('issueList').innerHTML = issues.map((x) => `<div style="margin-bottom:6px;color:#ff9492;">• ${x}</div>`).join('');
+  }
+
+  document.getElementById('btnSave').onclick = async () => {
+    overrides[activeShotId] = {
+      title: document.getElementById('ovTitle').value || undefined,
+      subtitle: document.getElementById('ovSubtitle').value || undefined,
+      accent: document.getElementById('ovAccent').value,
+      fontScale: Number(document.getElementById('ovScale').value || 1),
+      dx: Number(document.getElementById('ovDx').value || 0),
+      dy: Number(document.getElementById('ovDy').value || 0),
+    };
+    const r = await fetch('/api/overrides', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(overrides) });
+    const data = await r.json();
+    document.getElementById('saveStatus').textContent = data.ok ? '已儲存 overrides.json（Agent 不會覆蓋）' : `儲存失敗: ${data.error}`;
+    seek(curFrame);
+  };
+
+  document.getElementById('btnCopyAlpha').onclick = () => {
+    const cmd = `node programmatic-video/scripts/v2_cli.mjs export-alpha "${meta.projectDir}/index.html" out/alpha_frames --alpha-out out/${activeShotId}_alpha --alpha-format both --start 0 --end 89`;
+    navigator.clipboard?.writeText(cmd);
+    document.getElementById('saveStatus').textContent = '已複製 VP9 + ProRes 4444 透明匯出指令！';
+  };
+
+  scrubber.oninput = (e) => { playing = false; document.getElementById('btnPlay').textContent = '播放'; seek(Number(e.target.value)); };
+  document.getElementById('btnPlay').onclick = () => { playing = !playing; document.getElementById('btnPlay').textContent = playing ? '暫停' : '播放'; };
+  iframe.onload = () => setTimeout(() => seek(0), 250);
+  setInterval(() => { if (playing) seek((curFrame + 1) % totalFrames); }, 33);
+})();
+</script>
+</body>
+</html>

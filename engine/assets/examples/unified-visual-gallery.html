@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>統一視覺圖鑑（先定運動骨架，再換風格皮膚）— Programmatic Video Studio</title>
+<style>
+  :root {
+    --bg: #0f1218;
+    --panel: #171b24;
+    --panel2: #1f2431;
+    --border: #2b3243;
+    --ink: #f3efe6;
+    --muted: #98a2b3;
+    --accent: #e05a47;
+    --mint: #2ea67a;
+    --blue: #6aa4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding-bottom: 84px;
+  }
+  body.clay-mode .card canvas,
+  body.clay-mode .swatch-row {
+    filter: grayscale(1) contrast(1.08) brightness(0.96);
+  }
+  header {
+    padding: 14px 22px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 2px 9px; border-radius: 999px; background: #362022; color: #ff9c8f; font-weight: 700; }
+  .sub-slogan { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-links a {
+    color: #9dbaff; font-size: 12px; text-decoration: none;
+    padding: 5px 10px; border: 1px solid #35415e; border-radius: 6px;
+  }
+  .nav-links a:hover { background: #222a3d; }
+
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 10px 22px; background: #141820; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  button, input[type="search"] {
+    background: #232938; color: var(--ink); border: 1px solid #394154;
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-family: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #64748b; }
+  button.active-on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  button.clay-on { background: #475569; border-color: #e2e8f0; color: #fff; font-weight: 700; }
+  input[type="search"] { width: 280px; }
+
+  .tabs {
+    display: flex; gap: 8px; padding: 10px 22px; flex-wrap: wrap;
+    background: #12151d; border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: #1b202c; border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; cursor: pointer;
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+  main { padding: 16px 22px; }
+  .meta-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .card:hover { border-color: #64748b; transform: translateY(-1px); }
+  .card.picked-skel { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); }
+  .card.picked-skin { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+
+  .preview-box {
+    width: 100%; aspect-ratio: 16 / 9; background: #0c0f16; position: relative; overflow: hidden;
+  }
+  .preview-box canvas { width: 100%; height: 100%; display: block; }
+  .swatch-row {
+    display: flex; width: 100%; height: 100%;
+  }
+  .swatch-col { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 9px; font-family: monospace; color: rgba(255,255,255,0.8); text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
+  .card-tag {
+    position: absolute; top: 6px; left: 6px;
+    background: rgba(15, 18, 24, 0.82); color: #e2e8f0;
+    font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+  }
+  .card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .card-title { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; gap: 6px; }
+  .card-id { color: var(--muted); font-family: monospace; font-size: 11px; }
+  .card-desc { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .card-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 8px; }
+  .card-actions button { flex: 1; font-size: 11px; padding: 5px 6px; }
+
+  .mix-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(20, 24, 34, 0.96); border-top: 1px solid var(--border);
+    padding: 10px 22px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    backdrop-filter: blur(8px); z-index: 30;
+  }
+  .mix-slot {
+    font-size: 12px; padding: 5px 10px; border-radius: 6px;
+    background: var(--panel2); border: 1px solid var(--border);
+  }
+  .mix-slot b { color: var(--mint); }
+  .mix-slot.skin b { color: var(--blue); }
+  .toast {
+    position: fixed; top: 18px; right: 22px; background: #1e293b; color: #f8fafc;
+    border: 1px solid #475569; padding: 8px 14px; border-radius: 8px; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    統一視覺圖鑑
+    <span class="badge" id="totalBadge">載入中...</span>
+    <span class="sub-slogan">先定運動骨架（白模），再換風格皮膚 · 懸停即播 · 100% 離線</span>
+  </h1>
+  <div class="nav-links">
+    <a href="../../../CLAUDE/ART_STYLE_RESERCH/VISUAL_INDEX.html">12 風格美學研究圖鑑</a>
+    <a href="motion-prompt-gallery.html">Motion Prompt 636</a>
+    <a href="mg-kit-gallery.html">120 MG 畫廊</a>
+    <a href="color-palette-gallery.html">33 套配色</a>
+    <a href="artistic-gallery.html">34 藝術風格</a>
+    <a href="workbench.html">調參工作臺</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <input id="searchBox" type="search" placeholder="搜尋中文、英文、編號（如 遮罩、#2-005、sakuga、porcelain）" />
+  <button id="btnClay" title="移除色彩與材質，專注挑選運動骨架、緩動與出場時序">白模開關（Clay）：關</button>
+  <button id="btnPlayAll">全部播放：關（懸停即播）</button>
+  <span id="statHint" style="font-size:12px;color:var(--muted);margin-left:auto;"></span>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<main>
+  <div class="meta-row">
+    <span id="countText"></span>
+    <span>提示：打開「白模開關」先挑骨架，再點風格／配色卡片混搭皮膚，最後一鍵複製配方給 AI</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="mix-bar">
+  <div class="mix-slot">運動骨架：<b id="mixSkel">未選</b></div>
+  <div class="mix-slot skin">風格／配色皮膚：<b id="mixSkin">未選</b></div>
+  <button id="btnCopyMix" class="active-on" style="margin-left:auto;">複製「骨架 × 皮膚」配方給 AI</button>
+  <button id="btnClearMix">清空</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  window.MotionPrompt = {
+    packs: {},
+    pack: function (name, factory) {
+      try { this.packs[name] = factory(); } catch (e) {}
+    }
+  };
+</script>
+<script src="../data/motion-prompt-catalog.js"></script>
+<script src="../data/editorial-atlas.js"></script>
+<script src="../lib/color-system.js"></script>
+<script src="../lib/mg-backdrops.js"></script>
+<script src="../lib/mg-stage-kit.js"></script>
+<script src="../lib/mg-diagram-kit.js"></script>
+<script src="../lib/mg-cards-ui-kit.js"></script>
+<script src="../lib/mg-fx-transitions-kit.js"></script>
+<script src="../lib/mg-styles-pack.js"></script>
+<script src="../lib/motion-prompt-packs/motion/pack.js"></script>
+<script src="../lib/motion-prompt-packs/motion2/pack.js"></script>
+<script src="../lib/motion-prompt-packs/camera/pack.js"></script>
+<script src="../lib/motion-prompt-packs/ui/pack.js"></script>
+<script src="../lib/motion-prompt-packs/lp/pack.js"></script>
+<script src="../lib/motion-prompt-packs/photo/pack.js"></script>
+<script src="../lib/motion-prompt-packs/aiux/pack.js"></script>
+<script src="../lib/motion-prompt-packs/scenes/pack.js"></script>
+<script src="../lib/motion-prompt-packs/uxmotion/pack.js"></script>
+<script src="../lib/motion-prompt-packs/mgstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/explainer/pack.js"></script>
+<script src="../lib/motion-prompt-packs/webfx/pack.js"></script>
+<script src="../lib/motion-prompt-packs/vibefx/pack.js"></script>
+<script src="../lib/motion-prompt-packs/drawstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/infostyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/artstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/lineart/pack.js"></script>
+<script src="../lib/motion-prompt-packs/sakuga/pack.js"></script>
+
+<script>
+(function () {
+  const items = [];
+  const mpCatalog = window.MOTION_PROMPT_CATALOG || { elements: [] };
+  const mpPacks = window.MotionPrompt.packs || {};
+
+  // 1. Motion Prompt 636 items
+  for (const e of mpCatalog.elements || []) {
+    const tab = e.group === 'photo' || e.id.startsWith('3-') ? 'camera'
+      : (e.group === 'style' || e.id.startsWith('4-') ? 'style'
+      : (e.group === 'web' || e.id.startsWith('1-') ? 'ui' : 'motion'));
+    items.push({
+      uid: `mp:${e.id}`,
+      code: `#${e.id}`,
+      name: e.nameZhHant || e.nameEn,
+      en: e.nameEn || '',
+      desc: e.meaningZhHant || e.meaningEn || '',
+      tab,
+      role: tab === 'style' ? 'skin' : 'skeleton',
+      source: `Motion Prompt · ${e.pack}`,
+      tags: (e.tags || []).join(' '),
+      prompt: `套用 Motion Prompt #${e.id} ${e.nameZhHant}（${e.nameEn}）：${e.askZhHant || e.meaningZhHant}`,
+      draw(ctx, w, h, u) {
+        const pk = mpPacks[e.pack];
+        const fn = pk && pk.cells && pk.cells[Math.max(0, parseInt(e.no, 10) - 1)];
+        if (!fn) return;
+        const cw = e.width || 539, ch = e.height || 208;
+        ctx.save();
+        ctx.fillStyle = '#0e1320';
+        ctx.fillRect(0, 0, w, h);
+        const s = Math.min(w / cw, h / ch);
+        ctx.translate((w - cw * s) / 2, (h - ch * s) / 2);
+        ctx.scale(s, s);
+        fn(ctx, cw, ch, u % (e.cycle || 4.7));
+        ctx.restore();
+      }
+    });
+  }
+
+  // 2. Local MG Kits (Cards / Stage / Diagram / FX / Backdrops)
+  const kitDefs = [
+    { obj: window.MGCardsUIKit, tab: 'motion', label: 'MG Cards/UI' },
+    { obj: window.MGStageKit, tab: 'camera', label: 'MG Stage' },
+    { obj: window.MGDiagramKit, tab: 'motion', label: 'MG Diagram' },
+    { obj: window.MGFxTransitionsKit, tab: 'camera', label: 'MG FX/Trans' },
+    { obj: window.MGBackdrops, tab: 'style', label: 'MG Backdrops' },
+  ];
+  for (const kd of kitDefs) {
+    if (!kd.obj || !Array.isArray(kd.obj.CATALOG)) continue;
+    for (const c of kd.obj.CATALOG) {
+      items.push({
+        uid: `kit:${c.id}`,
+        code: c.id,
+        name: c.name,
+        en: c.category || '',
+        desc: (c.semantics || []).join(' · '),
+        tab: kd.tab,
+        role: kd.tab === 'style' ? 'skin' : 'skeleton',
+        source: kd.label,
+        tags: `${c.id} ${c.category} ${(c.semantics || []).join(' ')}`,
+        prompt: `使用本製程 ${kd.label} 配方「${c.id}」（${c.name}）`,
+        draw(ctx, w, h, u) {
+          ctx.save();
+          ctx.fillStyle = '#f5f0e4';
+          ctx.fillRect(0, 0, w, h);
+          const f = Math.floor((u * 30) % 90);
+          try { kd.obj.render(ctx, w, h, f, 90, c.id, { dark: false }); } catch {}
+          ctx.restore();
+        }
+      });
+    }
+  }
+
+  // 3. MGStylesPack (15 MIT 2D MG Styles)
+  if (window.MGStylesPack && Array.isArray(window.MGStylesPack.CATALOG)) {
+    for (const s of window.MGStylesPack.CATALOG) {
+      items.push({
+        uid: `style:${s.id}`,
+        code: s.id,
+        name: s.name,
+        en: s.en || '',
+        desc: s.desc || (s.tags || []).join(' · '),
+        tab: 'style',
+        role: 'skin',
+        source: 'MG 風格包',
+        tags: `${s.id} ${s.name} ${(s.tags || []).join(' ')}`,
+        prompt: `視覺皮膚套用本製程 MG 風格「${s.id}」（${s.name}）`,
+        draw(ctx, w, h, u) {
+          ctx.save();
+          const f = Math.floor((u * 30) % 90);
+          try { window.MGStylesPack.render(ctx, w, h, f, 90, s.id, { title: s.name }); } catch {}
+          ctx.restore();
+        }
+      });
+    }
+  }
+
+  // 4. Editorial Style Atlas 12 Archetypes (S01-S12)
+  const edAtlas = window.EDITORIAL_ATLAS || { styles: [] };
+  for (const s of edAtlas.styles || []) {
+    items.push({
+      uid: `atlas:${s.id}`,
+      code: s.id,
+      name: s.name,
+      en: s.use || '',
+      desc: `字型：${s.font} · 預設 C${String(s.mix).padStart(2,'0')}/T${String(s.tex).padStart(2,'0')}/TR${String(s.tr).padStart(2,'0')} · ${s.eye || ''}`,
+      tab: 'style',
+      role: 'skin',
+      source: '12 風格美學研究 (S01–S12)',
+      tags: `${s.id} ${s.name} ${s.use} ${s.font} ${s.sound || ''}`,
+      swatches: s.colors || [],
+      prompt: `套用美學研究原型 ${s.id}「${s.name}」（色票 ${(s.colors || []).join('/')}、字型 ${s.font}、AtlasFX 合成 C${String(s.mix).padStart(2,'0')} / 材質 T${String(s.tex).padStart(2,'0')} / 轉場 TR${String(s.tr).padStart(2,'0')}，請執行 v2_cli.mjs atlas-spec ${s.id} 取 16:9/9:16 座標藍圖）`,
+    });
+  }
+
+  // 5. ColorSystem 33 Curated Palettes
+  const themes = (window.ColorSystem && (window.ColorSystem.THEMES || window.ColorSystem.CURATED_THEMES)) || {};
+  for (const [tid, th] of Object.entries(themes)) {
+    const sw = [th.bg, th.surface || th.cardBg, th.ink, th.accent, th.accent2 || th.muted].filter(Boolean);
+    items.push({
+      uid: `color:${tid}`,
+      code: tid,
+      name: th.name || tid,
+      en: th.group || 'palette',
+      desc: th.desc || `14-Token OKLCH 色票（${th.dark ? '暗底' : '亮底'}）`,
+      tab: 'palette',
+      role: 'skin',
+      source: '33 套美術配色',
+      tags: `${tid} ${th.name || ''} ${th.group || ''} ${th.dark ? 'dark 暗底' : 'light 亮底'}`,
+      swatches: sw,
+      prompt: `配色套用 14-Token 色票「${tid}」（${th.name || tid}，主色 ${th.accent || ''} / 底色 ${th.bg || ''}）`,
+    });
+  }
+
+  document.getElementById('totalBadge').textContent = `${items.length} 項整合圖鑑`;
+
+  const TABS = [
+    { id: 'all', label: `全部 (${items.length})` },
+    { id: 'motion', label: `動效骨架 (${items.filter(x => x.tab === 'motion').length})` },
+    { id: 'camera', label: `鏡頭與轉場 (${items.filter(x => x.tab === 'camera').length})` },
+    { id: 'ui', label: `介面互動 (${items.filter(x => x.tab === 'ui').length})` },
+    { id: 'style', label: `視覺風格 (${items.filter(x => x.tab === 'style').length})` },
+    { id: 'palette', label: `配色色票 (${items.filter(x => x.tab === 'palette').length})` },
+  ];
+
+  let activeTab = 'all';
+  let query = '';
+  let playAll = false;
+  let pickedSkel = null;
+  let pickedSkin = null;
+  const activeHover = new Map();
+  const renderedCanvases = new Map();
+
+  const tabsEl = document.getElementById('tabs');
+  const gridEl = document.getElementById('grid');
+  const countText = document.getElementById('countText');
+  const toastEl = document.getElementById('toast');
+  let toastT = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  function updateMixBar() {
+    document.getElementById('mixSkel').textContent = pickedSkel ? `${pickedSkel.code} ${pickedSkel.name}` : '未選';
+    document.getElementById('mixSkin').textContent = pickedSkin ? `${pickedSkin.code} ${pickedSkin.name}` : '未選';
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+    for (const t of TABS) {
+      const b = document.createElement('button');
+      b.className = 'tab' + (activeTab === t.id ? ' active' : '');
+      b.textContent = t.label;
+      b.onclick = () => { activeTab = t.id; renderTabs(); renderGrid(); };
+      tabsEl.appendChild(b);
+    }
+  }
+
+  function renderGrid() {
+    renderedCanvases.clear();
+    activeHover.clear();
+    const q = query.trim().toLowerCase();
+    const list = items.filter(it => {
+      if (activeTab !== 'all' && it.tab !== activeTab) return false;
+      if (!q) return true;
+      return `${it.code} ${it.name} ${it.en} ${it.desc} ${it.tags} ${it.source}`.toLowerCase().includes(q);
+    });
+    const capped = list.slice(0, 120);
+    countText.textContent = `顯示 ${capped.length} / ${list.length} 項` + (list.length > 120 ? '（請用搜尋或分類縮小範圍）' : '');
+    gridEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+
+    for (const it of capped) {
+      const card = document.createElement('div');
+      card.className = 'card' + (pickedSkel?.uid === it.uid ? ' picked-skel' : '') + (pickedSkin?.uid === it.uid ? ' picked-skin' : '');
+      const prev = document.createElement('div');
+      prev.className = 'preview-box';
+
+      if (it.swatches) {
+        const sr = document.createElement('div');
+        sr.className = 'swatch-row';
+        for (const col of it.swatches) {
+          const d = document.createElement('div');
+          d.className = 'swatch-col';
+          d.style.background = col;
+          d.textContent = col;
+          sr.appendChild(d);
+        }
+        prev.appendChild(sr);
+      } else {
+        const cv = document.createElement('canvas');
+        cv.width = 480; cv.height = 270;
+        const ctx = cv.getContext('2d');
+        prev.appendChild(cv);
+        renderedCanvases.set(cv, { it, ctx });
+        try { it.draw(ctx, cv.width, cv.height, 1.4); } catch {}
+        card.onmouseenter = () => activeHover.set(cv, { it, ctx, t0: performance.now() });
+        card.onmouseleave = () => activeHover.delete(cv);
+      }
+
+      const tag = document.createElement('span');
+      tag.className = 'card-tag';
+      tag.textContent = it.source;
+      prev.appendChild(tag);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+      body.innerHTML = `
+        <div class="card-title"><span>${it.name}</span><span class="card-id">${it.code}</span></div>
+        <div class="card-desc">${it.desc}</div>
+      `;
+
+      const act = document.createElement('div');
+      act.className = 'card-actions';
+      const btnRole = document.createElement('button');
+      btnRole.textContent = it.role === 'skin' ? '設為皮膚' : '設為骨架';
+      btnRole.onclick = () => {
+        if (it.role === 'skin') pickedSkin = it;
+        else pickedSkel = it;
+        updateMixBar();
+        renderGrid();
+      };
+      const btnCopy = document.createElement('button');
+      btnCopy.textContent = '複製提示詞';
+      btnCopy.onclick = () => {
+        navigator.clipboard?.writeText(it.prompt).then(() => toast(`已複製 ${it.code} 提示詞`));
+      };
+      act.appendChild(btnRole);
+      act.appendChild(btnCopy);
+      body.appendChild(act);
+      card.appendChild(prev);
+      card.appendChild(body);
+      frag.appendChild(card);
+    }
+    gridEl.appendChild(frag);
+  }
+
+  document.getElementById('searchBox').oninput = (e) => { query = e.target.value; renderGrid(); };
+  document.getElementById('btnClay').onclick = (e) => {
+    const on = document.body.classList.toggle('clay-mode');
+    e.target.classList.toggle('clay-on', on);
+    e.target.textContent = on ? '白模開關（Clay）：開' : '白模開關（Clay）：關';
+  };
+  document.getElementById('btnPlayAll').onclick = (e) => {
+    playAll = !playAll;
+    e.target.classList.toggle('active-on', playAll);
+    e.target.textContent = playAll ? '全部播放：開' : '全部播放：關（懸停即播）';
+  };
+  document.getElementById('btnCopyMix').onclick = () => {
+    if (!pickedSkel && !pickedSkin) { toast('請先選擇骨架或皮膚'); return; }
+    const lines = [
+      '請遵守「先定運動骨架，再換風格皮膚」原則製作本鏡：',
+      pickedSkel ? `- 運動骨架（保留時間、緩動、位移與出場順序）：${pickedSkel.prompt}` : null,
+      pickedSkin ? `- 風格／配色皮膚（替換色彩與表面質感）：${pickedSkin.prompt}` : null,
+    ].filter(Boolean).join('\n');
+    navigator.clipboard?.writeText(lines).then(() => toast('已複製「骨架 × 皮膚」混搭配方'));
+  };
+  document.getElementById('btnClearMix').onclick = () => {
+    pickedSkel = null; pickedSkin = null; updateMixBar(); renderGrid();
+  };
+
+  let lastTs = performance.now();
+  let clock = 0;
+  function loop(now) {
+    const dt = Math.min(0.1, (now - lastTs) / 1000);
+    lastTs = now;
+    clock += dt;
+    if (playAll) {
+      for (const [cv, entry] of renderedCanvases.entries()) {
+        try { entry.it.draw(entry.ctx, cv.width, cv.height, clock); } catch {}
+      }
+    } else if (activeHover.size > 0) {
+      for (const [cv, entry] of activeHover.entries()) {
+        const u = (now - entry.t0) / 1000;
+        try { entry.it.draw(entry.ctx, cv.width, cv.height, u); } catch {}
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  renderTabs();
+  renderGrid();
+  updateMixBar();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

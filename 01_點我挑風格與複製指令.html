@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avatar 編程式影片工作包｜新手快速入口</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1e242b;
+      --muted: #5f6b7a;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --border: #e2dfd7;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .sub { margin: 0; color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 20px;
+      margin: 32px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .step-num {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .step-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+    .step-desc { font-size: 13px; color: var(--muted); }
+    .prompt-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      color: #0f172a;
+    }
+    button.copy-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .1s ease, opacity .15s ease;
+    }
+    button.copy-btn:hover { opacity: .92; }
+    button.copy-btn:active { transform: scale(.98); }
+    button.copy-btn.copied { background: var(--ok); }
+    a.gallery-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      transition: border-color .15s ease, transform .15s ease;
+    }
+    a.gallery-link:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .gallery-tag {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .tip {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 14px;
+      color: #78350f;
+      margin-top: 24px;
+    }
+    .wireframe {
+      height: 86px;
+      border-radius: 10px;
+      background: #0f172a;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 12px;
+      border: 1px solid #1e293b;
+    }
+    .wf-avatar-bg {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #334155, #1e293b);
+      display: flex; align-items: center; justify-content: center;
+      color: #94a3b8; font-size: 12px; font-weight: 700;
+    }
+    .wf-card {
+      position: absolute; left: 10px; bottom: 10px; right: 10px; height: 28px;
+      background: rgba(37, 99, 235, 0.9); border-radius: 6px;
+      color: #fff; font-size: 11px; display: flex; align-items: center; padding: 0 10px; font-weight: 700;
+    }
+    .wf-mg {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #1d4ed8, #0f172a);
+      padding: 12px; color: #e2e8f0; font-size: 12px; font-weight: 700;
+    }
+    .wf-pip {
+      position: absolute; right: 10px; bottom: 10px; width: 42px; height: 42px;
+      border-radius: 50%; background: #f8fafc; border: 3px solid #38bdf8;
+      color: #0f172a; font-size: 10px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">支援 Antigravity · Codex · Claude Code</span>
+      <h1>🎬 Avatar 編程式影片工作包｜新手快速入口</h1>
+      <p class="sub">把 Avatar 影片或純聲音檔丟進資料夾、放 1～3 張喜歡的風格截圖，剩下全交給 AI 助教帶你做！</p>
+    </header>
+
+    <h2>🧭 AI 助教會帶你走這 5 步</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">STEP 1</div>
+        <div class="step-title">先選影片比例</div>
+        <div class="step-desc">16:9 橫式（YouTube / 簡報）或 9:16 直式（Reels / Shorts）</div>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 2</div>
+        <div class="step-title">選有人 / 無人</div>
+        <div class="step-desc">人物當底、縮小加框放角落，或只用聲音做滿版動態</div>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 3</div>
+        <div class="step-title">看圖定風格</div>
+        <div class="step-desc">AI 自動看你放的風格截圖學配色與排版（沒圖也能挑）</div>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 4</div>
+        <div class="step-title">看 3 張預覽圖</div>
+        <div class="step-desc">先到 03 資料夾肉眼確認畫面、字級與人物位置</div>
+      </div>
+      <div class="step">
+        <div class="step-num">STEP 5</div>
+        <div class="step-title">選解析度出片</div>
+        <div class="step-desc">由你決定輸出 720p 或 1080p，成片直送 04 資料夾</div>
+      </div>
+    </div>
+
+    <h2>🧩 三種最常用的 Avatar 呈現方式（點按鈕複製貼給 AI）</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="wireframe">
+          <div class="wf-avatar-bg">Avatar 滿版講述</div>
+          <div class="wf-card">透明重點字卡 / 動態圖表疊加</div>
+        </div>
+        <h3>模式 A｜人物當底＋重點字卡</h3>
+        <p>保留完整 Avatar 畫面，講到重點時在避開五官的位置跳出質感字卡與數據圖表。</p>
+        <div class="prompt-box" id="p1">我把檔案放進 01 資料夾了（參考圖也放 02 了），請用「人物當底＋上方疊加重點字卡」的方式帶我做這支影片。</div>
+        <button class="copy-btn" onclick="copyText('p1', this)">複製這句貼給 AI</button>
+      </div>
+
+      <div class="card">
+        <div class="wireframe">
+          <div class="wf-mg">滿版編程式動態畫面<br>標題・圖表・轉場</div>
+          <div class="wf-pip">人物框</div>
+        </div>
+        <h3>模式 B｜動態為主＋角落人物框</h3>
+        <p>以滿版動態排版為主，把 Avatar 縮小加上同色系圓框或圓角方框放角落（自動避開字幕與直式按鈕）。</p>
+        <div class="prompt-box" id="p2">我把檔案放進 01 資料夾了（參考圖也放 02 了），請用「滿版動態畫面＋角落人物加框」的方式帶我做這支影片。</div>
+        <button class="copy-btn" onclick="copyText('p2', this)">複製這句貼給 AI</button>
+      </div>
+
+      <div class="card">
+        <div class="wireframe">
+          <div class="wf-mg" style="display:flex;align-items:center;justify-content:center;text-align:center;">全螢幕動態排版與圖解<br>（只使用 Avatar 語音／純音檔）</div>
+        </div>
+        <h3>模式 C｜只用聲音＋滿版動態</h3>
+        <p>不露出人物畫面，直接抽取 Avatar 影片聲音（或純語音檔），打造滿版動態知識短片。</p>
+        <div class="prompt-box" id="p3">我把檔案放進 01 資料夾了（參考圖也放 02 了），這次不露臉，請只用聲音檔幫我做滿版編程式動態影片。</div>
+        <button class="copy-btn" onclick="copyText('p3', this)">複製這句貼給 AI</button>
+      </div>
+    </div>
+
+    <h2>💬 不想選模式？直接複製萬用開場白</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>✨ 讓 AI 一步一步問我</h3>
+        <div class="prompt-box" id="p4">我把檔案放好了，請照步驟一步一步帶我做這支影片！</div>
+        <button class="copy-btn" onclick="copyText('p4', this)">複製萬用開場白</button>
+      </div>
+      <div class="card">
+        <h3>🎨 看完預覽圖想微調常用句</h3>
+        <div class="prompt-box" id="p5">我剛換了 02 資料夾裡的風格參考圖，另外想把人物框放大一點、改成圓角方框，請幫我重新出 3 張預覽圖！</div>
+        <button class="copy-btn" onclick="copyText('p5', this)">複製微調範例句</button>
+      </div>
+    </div>
+
+    <h2>🖼️ 沒有風格參考圖？直接逛內建離線視覺圖鑑</h2>
+    <div class="grid-2">
+      <a class="gallery-link" href="engine/assets/examples/presenter-studio.html" target="_blank">
+        <span class="gallery-tag">人物合成工作台</span>
+        <h3>👤 Avatar 人物排版與邊框預覽</h3>
+        <p style="margin:0;color:var(--muted);font-size:14px;">即時試看人物當底、右下角圓框／圓角方框、安全區與分屏效果。</p>
+      </a>
+      <a class="gallery-link" href="engine/assets/examples/unified-visual-gallery.html" target="_blank">
+        <span class="gallery-tag">12 大平面美學</span>
+        <h3>🎨 統一視覺風格圖鑑</h3>
+        <p style="margin:0;color:var(--muted);font-size:14px;">瀏覽不同平面設計原型與動態風格，看到喜歡的記下代號（例如 S02）貼給 AI。</p>
+      </a>
+      <a class="gallery-link" href="engine/assets/examples/color-palette-gallery.html" target="_blank">
+        <span class="gallery-tag">33 套策展色票</span>
+        <h3>🌈 美術配色與領域畫廊</h3>
+        <p style="margin:0;color:var(--muted);font-size:14px;">挑選深色科技、淺色雜誌、暖紙質等配色方案。</p>
+      </a>
+      <a class="gallery-link" href="engine/assets/examples/kinetic-text-gallery.html" target="_blank">
+        <span class="gallery-tag">81 款文字動效</span>
+        <h3>✍️ 動態字卡與標題效果預覽</h3>
+        <p style="margin:0;color:var(--muted);font-size:14px;">看看有哪些標題入場與重點強調動畫可以用在你的影片上。</p>
+      </a>
+    </div>
+
+    <div class="tip">
+      <strong>💡 30 秒找風格參考圖小技巧：</strong>
+      去 YouTube 或 IG 看到喜歡的知識型影片畫面，按 <strong>Win + Shift + S</strong>（Mac 按 <strong>Cmd + Shift + 4</strong>）截 1～3 張「畫面上有字」的圖，直接丟進 <code>我的影片專案/02_放1到3張你喜歡的風格參考圖/</code> 就完成了！
+    </div>
+  </div>
+
+  <script>
+    function copyText(id, btn) {
+      const text = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const old = btn.innerText;
+        btn.innerText = '已複製！去貼給 AI 吧';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerText = old;
+          btn.classList.remove('copied');
+        }, 1800);
+      });
+    }
+  </script>
+</body>
+</html>

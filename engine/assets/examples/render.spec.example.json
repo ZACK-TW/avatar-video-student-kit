@@ -1,0 +1,65 @@
+{
+  "output": "out/demo_final.mp4",
+  "cacheDir": ".render_cache",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "crf": 18,
+  "tuneGrain": false,
+  "clips": [
+    {
+      "id": "shot_01_ink_opening",
+      "type": "frames_dir",
+      "src": "frames/shot_01/frame_%04d.png",
+      "sourceFps": 30,
+      "duration": 4.5,
+      "vignette": false
+    },
+    {
+      "id": "shot_02_3d_point_cloud",
+      "type": "frames_dir",
+      "src": "frames/shot_02/frame_%04d.png",
+      "sourceFps": 30,
+      "duration": 5.0,
+      "transition": {
+        "name": "dissolve",
+        "duration": 0.45
+      }
+    },
+    {
+      "id": "shot_03_photo_ken_burns",
+      "type": "image",
+      "src": "assets/key_visual.png",
+      "duration": 4.0,
+      "kenBurns": {
+        "zoomStart": 1.0,
+        "zoomEnd": 1.07
+      },
+      "transition": {
+        "name": "smoothleft",
+        "duration": 0.4
+      }
+    },
+    {
+      "id": "shot_04_broll_trimmed",
+      "type": "video",
+      "src": "assets/demo_clip.mp4",
+      "cutFrom": 2.0,
+      "cutTo": 7.0,
+      "duration": 4.0,
+      "transition": {
+        "name": "fade",
+        "duration": 0.35
+      }
+    }
+  ],
+  "audio": {
+    "voiceover": "audio/narration.wav",
+    "bgm": "audio/ambient_bgm.mp3",
+    "bgmVolume": 0.22,
+    "bgmFadeIn": 1.0,
+    "bgmFadeOut": 1.8,
+    "ducking": true,
+    "loudnorm": true
+  }
+}

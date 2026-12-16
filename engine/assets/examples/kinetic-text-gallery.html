@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全製程 81 款文字設計與動效預覽台｜Kinetic Text Gallery</title>
+<style>
+  @font-face { font-family: 'SourceHanSerifTC'; src: url('../fonts/SourceHanSerifTC-SemiBold.otf'); font-weight: 600; }
+  @font-face { font-family: 'GenRyuMinTW'; src: url('../fonts/GenRyuMinTW-SemiBold.ttf'); font-weight: 600; }
+  @font-face { font-family: 'GenSekiGothicTW'; src: url('../fonts/GenSekiGothicTW-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'TaipeiSansTCBeta'; src: url('../fonts/TaipeiSansTCBeta-Regular.ttf'); font-weight: 400; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f131a; color: #f2efe6; font-family: 'TaipeiSansTCBeta', system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 12px 20px; border-bottom: 1px solid rgba(255,255,255,0.12); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #141923; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; margin-right: 12px; }
+  select, input, button { background: rgba(255,255,255,0.08); color: #f2efe6; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 5px 10px; font-size: 12px; }
+  button { cursor: pointer; }
+  button.active { background: rgba(224,164,92,0.28); border-color: #e0a45c; }
+  main { flex: 1; display: grid; grid-template-columns: 310px 1fr; min-height: 0; }
+  aside { border-right: 1px solid rgba(255,255,255,0.10); overflow-y: auto; padding: 10px; background: #11151d; }
+  .item { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; border: 1px solid transparent; }
+  .item:hover { background: rgba(255,255,255,0.06); }
+  .item.active { background: rgba(224,164,92,0.20); border-color: rgba(224,164,92,0.65); }
+  .item small { opacity: 0.6; font-size: 11px; }
+  section { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 12px; }
+  canvas { width: min(100%, 1024px); aspect-ratio: 16/9; border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.12); }
+  .bar { display: flex; gap: 10px; align-items: center; width: min(100%, 1024px); font-size: 12px; }
+  .bar input[type=range] { flex: 1; accent-color: #e0a45c; }
+</style>
+</head>
+<body>
+<header>
+  <h1>全製程文字動效預覽台（81 款）</h1>
+  <select id="familySel">
+    <option value="">全部分類（81）</option>
+    <option value="sequence">順序與落版進退（11）</option>
+    <option value="physics">力學、對焦與翻轉（13）</option>
+    <option value="replace">跨句換詞與修訂（9）</option>
+    <option value="warp">路徑、波形與形變（11）</option>
+    <option value="material">印刷、機械與質感（21）</option>
+    <option value="editorial">編輯、字幕與章節卡（10）</option>
+    <option value="spatial">空間合成、圓環與路徑字帶（5）</option>
+    <option value="webgl3d">WebGL2 真 3D 曲面（1）</option>
+  </select>
+  <select id="themeSel">
+    <option value="dark">深色電影底（#0F131A）</option>
+    <option value="paper">和紙淺底（#F2EFE6）</option>
+  </select>
+  <input id="txtMain" type="text" value="見山也見海" style="width:150px" title="主句">
+  <input id="txtPrev" type="text" value="天亮霧散見山" style="width:150px" title="換句／回刪舊句">
+  <button id="btnPlay" class="active">暫停</button>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section>
+    <canvas id="stage" width="1280" height="720"></canvas>
+    <div class="bar">
+      <span id="meta"></span>
+      <input id="scrub" type="range" min="0" max="89" value="0">
+      <span id="frameLbl">F 00 / 90</span>
+    </div>
+  </section>
+</main>
+<script src="../lib/motion-physics.js"></script>
+<script src="../lib/webgl-curved-text.js"></script>
+<script src="../lib/kinetic-text-engine.js"></script>
+<script>
+'use strict';
+(async () => {
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const qs = new URLSearchParams(location.search);
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const engine = new window.KineticTextEngine.KineticTextEngine(canvas.width, canvas.height);
+  const listEl = document.getElementById('list');
+  const familySel = document.getElementById('familySel');
+  const themeSel = document.getElementById('themeSel');
+  const txtMain = document.getElementById('txtMain');
+  const txtPrev = document.getElementById('txtPrev');
+  const scrub = document.getElementById('scrub');
+  const frameLbl = document.getElementById('frameLbl');
+  const metaEl = document.getElementById('meta');
+  const btnPlay = document.getElementById('btnPlay');
+
+  let activeId = qs.get('effect') || 'word-rise';
+  let frame = Number(qs.get('frame')) || 0;
+  let playing = !qs.has('frame');
+  const totalFrames = 90;
+
+  function renderList() {
+    const fam = familySel.value || null;
+    const items = window.KineticTextEngine.listEffects(fam);
+    listEl.innerHTML = '';
+    for (const it of items) {
+      const div = document.createElement('div');
+      div.className = 'item' + (it.id === activeId ? ' active' : '');
+      div.innerHTML = `<span><strong>${it.id}</strong><br><small>${it.name}</small></span><small>${it.source}</small>`;
+      div.onclick = () => { activeId = it.id; frame = 0; renderList(); window.renderFrame(0); };
+      listEl.appendChild(div);
+    }
+  }
+
+  window.renderFrame = (f) => {
+    frame = Math.max(0, Math.min(totalFrames - 1, Math.round(f)));
+    const isPaper = themeSel.value === 'paper';
+    ctx.fillStyle = isPaper ? '#F2EFE6' : '#0F131A';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const meta = window.KineticTextEngine.getEffectMeta(activeId);
+    const box = engine.renderItem(ctx, {
+      effect: activeId,
+      text: txtMain.value,
+      prevText: txtPrev.value,
+      subtext: `${meta.name} · ${meta.source}`,
+      chapter: 'CHAPTER 01',
+      beforeLines: ['const engine = "pillow-2d";', 'const effects = 31;'],
+      afterLines: ['const engine = "KineticTextEngine";', 'const effects = 61;'],
+      from: 0, to: 92.5, suffix: ' 分', decimals: 1,
+      zone: 'center',
+      localFrame: frame,
+      durationFrames: totalFrames,
+      inFrames: 34,
+      outFrames: 12,
+      fps: 30,
+      fontSize: 78,
+      fontFamily: isPaper ? 'GenRyuMinTW' : 'SourceHanSerifTC',
+      color: isPaper ? '#2C302E' : '#F3EFE6',
+      subColor: isPaper ? '#626864' : '#B8B0A0',
+      accentColor: isPaper ? '#9E4738' : '#E0A45C'
+    });
+    scrub.value = String(frame);
+    frameLbl.textContent = `F ${String(frame).padStart(2, '0')} / ${totalFrames}`;
+    metaEl.textContent = `${meta.id} (${meta.family} · ${meta.source})`;
+    window.__LAST_BOX__ = box;
+    return box;
+  };
+
+  familySel.onchange = renderList;
+  themeSel.onchange = () => window.renderFrame(frame);
+  txtMain.oninput = () => window.renderFrame(frame);
+  txtPrev.oninput = () => window.renderFrame(frame);
+  scrub.oninput = () => { playing = false; btnPlay.textContent = '播放'; window.renderFrame(Number(scrub.value)); };
+  btnPlay.onclick = () => { playing = !playing; btnPlay.textContent = playing ? '暫停' : '播放'; btnPlay.classList.toggle('active', playing); };
+
+  renderList();
+  window.renderFrame(frame);
+  window.__VIDEO_READY__ = true;
+
+  let last = performance.now(), acc = 0;
+  function tick(ts) {
+    acc += Math.min((ts - last) / 1000, 0.1);
+    last = ts;
+    if (playing && acc >= 1 / 30) {
+      acc -= 1 / 30;
+      window.renderFrame((frame + 1) % totalFrames);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

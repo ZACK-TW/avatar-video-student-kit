@@ -1,0 +1,38 @@
+{
+  "size": [1280, 720],
+  "fps": 30,
+  "captions": true,
+  "colors": {"canvas": "#183330", "ink": "#FAF0D9", "accent": "#F3BA64"},
+  "shots": [
+    {
+      "kind": "title",
+      "cues": [1, 1],
+      "title": "潮落，岸線浮現",
+      "runs": [["潮落，", "岸線", "浮現"]],
+      "effect": "outline-fill",
+      "enterFrames": 12
+    },
+    {
+      "kind": "photo",
+      "cues": [2, 2],
+      "image": "河口.jpg",
+      "lettering": ["河", "口", "沙", "洲"],
+      "effect": "type-picture",
+      "enterFrames": 18
+    },
+    {
+      "kind": "photo",
+      "cues": [3, 3],
+      "image": "河口.jpg",
+      "effect": "push-in",
+      "enterFrames": 18
+    },
+    {
+      "kind": "gallery",
+      "cues": [4, 6],
+      "images": ["河口.jpg", "沙洲.jpg", "海灣.jpg"],
+      "effect": "strip-cards",
+      "enterFrames": 45
+    }
+  ]
+}

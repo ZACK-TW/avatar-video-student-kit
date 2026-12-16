@@ -1,0 +1,7 @@
+{
+  "tokens": {"dawn": "天亮", "mist": "霧散", "mountain": "見山", "sea": "也見海"},
+  "accent": "mountain",
+  "wide": {"before": [["dawn", "mist", "mountain"]], "after": [["mountain", "sea"]]},
+  "tall": {"before": [["dawn", "mist"], ["mountain"]], "after": [["mountain"], ["sea"]]},
+  "timing": {"enterEnd": 22, "swapStart": 58, "swapEnd": 88, "frames": 132}
+}

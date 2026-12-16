@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一站式自有視覺引擎展示（34 種風格 + 電影點雲 v3 / 3DGS + AI 依內容自動選風格）</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0e1015; color: #ece8df;
+    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+  }
+  #topBar {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: rgba(16, 18, 24, 0.90);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; padding: 8px 14px;
+    backdrop-filter: blur(10px); font-size: 12px; max-width: 94vw;
+  }
+  #topBar input {
+    width: 260px; background: rgba(255,255,255,0.08); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 5px 10px; font-size: 12px;
+  }
+  #topBar button, #hud button, #hud select {
+    background: rgba(255,255,255,0.09); color: #f2ecde;
+    border: 1px solid rgba(255,255,255,0.22); border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; font-size: 12px;
+  }
+  #topBar button:hover, #hud button:hover, #hud select:hover { background: rgba(255,255,255,0.18); }
+  #recChips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    background: rgba(92,168,255,0.18) !important; border-color: rgba(92,168,255,0.48) !important;
+    color: #b8dcff !important; font-size: 11px !important; padding: 3px 8px !important;
+  }
+
+  #wrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 66px 18px 92px 18px;
+  }
+  #stageBox {
+    position: relative;
+    width: 100%; height: 100%;
+    max-width: 1280px; max-height: 720px;
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.62);
+    background: #0d0f13;
+  }
+  canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  canvas.layer.active { display: block; }
+  #infoTag {
+    position: absolute; left: 18px; bottom: 16px; pointer-events: none;
+    background: rgba(12, 14, 18, 0.72); color: #ece8df;
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+    padding: 6px 12px; font-size: 12px; max-width: 72%;
+  }
+
+  #hud {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: rgba(16, 18, 24, 0.92);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; padding: 9px 14px;
+    backdrop-filter: blur(10px); font-size: 12px; max-width: 96vw;
+  }
+  #hud input[type=range] { width: 190px; accent-color: #5ca8ff; cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; min-width: 92px; text-align: right; color: #cfc9bc; }
+  .badge { padding: 3px 8px; border-radius: 999px; background: rgba(92,168,255,0.18); color: #9ed0ff; border: 1px solid rgba(92,168,255,0.45); }
+</style>
+</head>
+<body>
+<div id="topBar">
+  <span style="color:#9ed0ff;font-weight:600">AI 內容選風格測試：</span>
+  <input id="queryInput" type="text" placeholder="輸入題材，如：AI晶片架構、歷史水墨、市場金流..." value="AI 系統架構 3D 點雲">
+  <button id="btnRec">自動推薦</button>
+  <div id="recChips"></div>
+</div>
+
+<div id="wrap">
+  <div id="stageBox">
+    <canvas id="cStateless2D" class="layer active" width="1280" height="720"></canvas>
+    <canvas id="cGen2D" class="layer" width="1280" height="720"></canvas>
+    <canvas id="cFluid" class="layer" width="1280" height="720"></canvas>
+    <canvas id="cMath3D" class="layer" width="1280" height="720"></canvas>
+    <canvas id="cPointCloud" class="layer" width="1280" height="720"></canvas>
+    <canvas id="cMGPack" class="layer" width="1280" height="720"></canvas>
+    <div id="infoTag">載入中...</div>
+  </div>
+</div>
+
+<div id="hud">
+  <span class="badge" id="trackBadge">Track A-2D</span>
+  <button id="btnPlay">暫停</button>
+  <input id="scrub" type="range" min="0" max="179" value="0">
+  <span class="mono" id="frameInfo">F 000 / 180</span>
+  <select id="sceneSel"></select>
+  <select id="debugSel" title="GLSL v5 DEBUG_MODE">
+    <option value="0">Debug 0: Final</option>
+    <option value="1">Debug 1: Distance</option>
+    <option value="2">Debug 2: Normals</option>
+    <option value="3">Debug 3: Layer IDs</option>
+    <option value="4">Debug 4: Step Heat</option>
+    <option value="5">Debug 5: Mask</option>
+    <option value="6">Debug 6: Lighting</option>
+  </select>
+  <select id="qualitySel" title="Shader QUALITY tier">
+    <option value="1">Q1 草稿</option>
+    <option value="2" selected>Q2 標準</option>
+    <option value="3">Q3 高品質</option>
+  </select>
+</div>
+
+<!-- 100% 自包含零依賴核心模組（支援 file:// 離線開啟） -->
+<script src="../lib/glsl-snippets.js"></script>
+<script src="../lib/stateless-art-engine.js"></script>
+<script src="../lib/generative-canvas-engine.js"></script>
+<script src="../lib/deterministic-fluid-engine.js"></script>
+<script src="../lib/math-3d-engine.js"></script>
+<script src="../lib/cinematic-camera.js"></script>
+<script src="../lib/cinematic-post-pipeline.js"></script>
+<script src="../lib/gaussian-splat-core.js"></script>
+<script src="../lib/pointcloud-engine.js"></script>
+<script src="../lib/mg-styles-pack.js"></script>
+<script src="../lib/style-director.js"></script>
+
+<script>
+'use strict';
+(() => {
+  const META = { width: 1280, height: 720, fps: 30, durationFrames: 180 };
+  window.__VIDEO_META__ = META;
+  window.__VIDEO_READY__ = false;
+
+  const qs = new URLSearchParams(location.search);
+  const customTitle = qs.get('title') || '視 覺 語 彙';
+  const customSubtitle = qs.get('subtitle') || '24 種自包含藝術風格 · 依內容自動匹配';
+  const customSeal = qs.get('seal') || '韻';
+  const customSeed = qs.has('seed') ? Number(qs.get('seed')) : 7;
+  const customDebug = qs.has('debug') ? Number(qs.get('debug')) : 0;
+  const customQuality = qs.has('quality') ? Number(qs.get('quality')) : 2;
+  const customPaperCache = qs.get('cache') !== '0';
+
+  // 離屏排版貼圖（R=主標, G=次標, B=朱紅印章；支援 ?title=&subtitle=&seal= 動態注入文案）
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = META.width; plateCanvas.height = META.height;
+  const pctx = plateCanvas.getContext('2d');
+  pctx.textBaseline = 'middle';
+  pctx.fillStyle = 'rgb(255, 0, 0)';
+  pctx.font = '700 84px "Noto Serif TC", "Songti TC", Georgia, serif';
+  pctx.fillText(customTitle, 130, 315);
+  pctx.fillStyle = 'rgb(0, 255, 0)';
+  pctx.font = '400 24px "Noto Serif TC", "Songti TC", Georgia, serif';
+  pctx.fillText(customSubtitle, 134, 392);
+  if (customSeal) {
+    pctx.fillStyle = 'rgb(0, 0, 255)';
+    pctx.fillRect(1080, 488, 42, 42);
+    pctx.strokeStyle = 'rgb(0, 0, 0)'; pctx.lineWidth = 2.2; pctx.strokeRect(1085, 493, 32, 32);
+  }
+
+  // 流體揭示底圖
+  const revealCanvas = document.createElement('canvas');
+  revealCanvas.width = META.width; revealCanvas.height = META.height;
+  const rctx = revealCanvas.getContext('2d');
+  const grad = rctx.createLinearGradient(0, 0, META.width, META.height);
+  grad.addColorStop(0, '#102840'); grad.addColorStop(0.5, '#1d5b79'); grad.addColorStop(1, '#d96b43');
+  rctx.fillStyle = grad; rctx.fillRect(0, 0, META.width, META.height);
+  rctx.fillStyle = '#f5f2ea'; rctx.textBaseline = 'middle';
+  rctx.font = '700 86px "Noto Serif TC", "Songti TC", Georgia, serif';
+  rctx.fillText(qs.get('title') || '流體折射揭示', 140, 320);
+  rctx.font = '400 24px system-ui, sans-serif';
+  rctx.fillStyle = 'rgba(245,242,234,0.82)';
+  rctx.fillText(qs.get('subtitle') || 'FLUID VELOCITY UV REFRACTION + ORGANIC DENSITY MASK', 144, 400);
+
+  const c2d = document.getElementById('cStateless2D');
+  const cGen = document.getElementById('cGen2D');
+  const cFluid = document.getElementById('cFluid');
+  const c3d = document.getElementById('cMath3D');
+  const cPC = document.getElementById('cPointCloud');
+  const cMG = document.getElementById('cMGPack');
+
+  const art2D = new window.StatelessArtEngine(c2d, {
+    width: META.width,
+    height: META.height,
+    seed: customSeed,
+    debugMode: customDebug,
+    quality: customQuality,
+    paperCache: customPaperCache
+  });
+  art2D.setOverlayCanvas(plateCanvas);
+  window.__ART_ENGINE__ = art2D;
+  const gen2D = new window.GenerativeCanvasEngine(cGen, { width: META.width, height: META.height, seed: customSeed + 12 });
+  const fluid = new window.DeterministicFluidEngine(cFluid, { width: META.width, height: META.height, fps: META.fps });
+  const math3D = new window.Math3DEngine(c3d, { width: META.width, height: META.height });
+  const pointCloud = new window.PointCloudEngine(cPC, {
+    width: META.width,
+    height: META.height,
+    palette: qs.get('palette') || 'native',
+    spp: Number(qs.get('spp')) || 1,
+    seed: customSeed
+  });
+  if (qs.has('title')) pointCloud.setCustomText(customTitle, qs.get('subtitle') || '');
+  const mgPack = new window.MGStylesPack(cMG, {
+    width: META.width,
+    height: META.height,
+    seed: customSeed,
+    title: customTitle,
+    subtitle: customSubtitle,
+    alphaBg: qs.get('alpha') === '1'
+  });
+
+  function fluidScript(eng, f, dt) {
+    if (f >= 4 && f <= 48) {
+      const u = (f - 4) / 44;
+      eng.splatInk(0.18 + 0.64 * u, 0.38 + 0.11 * Math.sin(u * Math.PI * 1.7), 0.012 + 0.008 * Math.sin(u * Math.PI));
+    }
+    if (f >= 28 && f <= 120) {
+      const u = (f - 28) / 92, pu = Math.max(0, (f - 29) / 92);
+      const pos = (s) => [0.20 + 0.60 * s + 0.05 * Math.sin(s * Math.PI * 3), 0.28 + 0.34 * s + 0.05 * Math.cos(s * Math.PI * 2)];
+      const [x, y] = pos(u), [px, py] = pos(pu);
+      eng.splatWater(x, y, 0.095, (x - px) / dt * 82, (y - py) / dt * 82, 0.92);
+    }
+  }
+
+  // 動態由 StyleDirector.CATALOG 填充全部 34 種選項
+  const sceneSel = document.getElementById('sceneSel');
+  const groups = {
+    'pc': 'Track A-3D v3｜電影級點雲與 3DGS 引擎 (10 · HDR/EDL/子幀/高斯潑濺)',
+    '3d': 'Track A-3D｜基礎數學點線面 (6)',
+    '2d': 'Track A-2D v5｜無狀態 WebGL2 Shader (12 · PCG/Oklab/AgX/DEBUG)',
+    'c2d': 'Track A-Canvas｜2D 生成藝術與繪圖儀 (5)',
+    'mg': 'Track MG v6.1｜全套 15 種零依賴 2D MG 風格包 (15 · MIT 路線)',
+    'fluid': 'Track B｜確定性物理流體 (5)'
+  };
+  for (const [prefix, label] of Object.entries(groups)) {
+    const og = document.createElement('optgroup'); og.label = label;
+    window.StyleDirector.CATALOG.filter((x) => x.id.startsWith(prefix + ':')).forEach((item, idx) => {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = `${item.name}（${item.universe}）`;
+      og.appendChild(opt);
+    });
+    sceneSel.appendChild(og);
+  }
+
+  const scrub = document.getElementById('scrub');
+  const frameInfo = document.getElementById('frameInfo');
+  const btnPlay = document.getElementById('btnPlay');
+  const trackBadge = document.getElementById('trackBadge');
+  const infoTag = document.getElementById('infoTag');
+
+  let state = { frame: 0, playing: true, track: '2d', mode: 'ink-wash' };
+
+  function activateScene(val) {
+    const item = window.StyleDirector.getById(val) || window.StyleDirector.CATALOG[0];
+    const [track, mode] = item.id.split(':');
+    state.track = track; state.mode = mode;
+    sceneSel.value = item.id;
+
+    c2d.classList.toggle('active', track === '2d');
+    cGen.classList.toggle('active', track === 'c2d');
+    cFluid.classList.toggle('active', track === 'fluid');
+    c3d.classList.toggle('active', track === '3d');
+    cPC.classList.toggle('active', track === 'pc');
+    cMG.classList.toggle('active', track === 'mg');
+
+    if (track === '2d') { trackBadge.textContent = 'Track A-2D · WebGL2'; art2D.setPreset(mode); }
+    else if (track === 'c2d') { trackBadge.textContent = 'Track A-Canvas2D'; gen2D.setMode(mode); }
+    else if (track === 'fluid') {
+      trackBadge.textContent = 'Track B · 確定性流體';
+      fluid.setDisplayMode(mode);
+      fluid.setRevealCanvas((mode === 'fluid-reveal' || mode === 'water-caustics') ? revealCanvas : plateCanvas);
+      fluid.reset();
+    } else if (track === 'pc') {
+      trackBadge.textContent = 'Track A-3D v3 · 電影點雲/3DGS';
+      pointCloud.setPreset(mode);
+    } else if (track === 'mg') {
+      trackBadge.textContent = 'Track MG v6 · 2D MG 風格包';
+      mgPack.setMode(mode);
+    } else { trackBadge.textContent = 'Track A-3D · 數學幾何'; math3D.setMode(mode); }
+
+    infoTag.innerHTML = `<strong>${item.name}</strong>（${item.universe} · ${item.fpsRhythm}）— ${item.bestFor}`;
+  }
+
+  window.renderFrame = (requestedFrame) => {
+    const f = Math.max(0, Math.min(META.durationFrames - 1, Math.round(requestedFrame)));
+    state.frame = f;
+    if (state.track === '2d') art2D.renderFrame(f, META.durationFrames, META.fps);
+    else if (state.track === 'c2d') gen2D.renderFrame(f, META.durationFrames, META.fps);
+    else if (state.track === 'fluid') fluid.renderToFrame(f, fluidScript);
+    else if (state.track === 'pc') pointCloud.renderFrame(f, META.durationFrames, META.fps);
+    else if (state.track === 'mg') mgPack.renderFrame(f, META.durationFrames, META.fps);
+    else math3D.renderFrame(f, META.durationFrames, META.fps);
+
+    scrub.value = String(f);
+    frameInfo.textContent = `F ${String(f).padStart(3, '0')} / ${META.durationFrames}`;
+    document.documentElement.dataset.frame = String(f);
+    return f;
+  };
+
+  // AI 內容推薦互動列
+  const queryInput = document.getElementById('queryInput');
+  const recChips = document.getElementById('recChips');
+  function runRecommend() {
+    const recs = window.StyleDirector.recommendStyles(queryInput.value, { limit: 4 });
+    recChips.innerHTML = '';
+    recs.forEach((r) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = `${r.name}${r.matchedKeywords.length ? ' [' + r.matchedKeywords.slice(0, 2).join('/') + ']' : ''}`;
+      b.addEventListener('click', () => { activateScene(r.id); window.renderFrame(state.frame); });
+      recChips.appendChild(b);
+    });
+  }
+  document.getElementById('btnRec').addEventListener('click', runRecommend);
+  queryInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runRecommend(); });
+  runRecommend();
+
+  const debugSel = document.getElementById('debugSel');
+  const qualitySel = document.getElementById('qualitySel');
+  debugSel.value = String(art2D.debugMode);
+  qualitySel.value = String(art2D.quality);
+  debugSel.addEventListener('change', () => { art2D.setDebugMode(Number(debugSel.value)); window.renderFrame(state.frame); });
+  qualitySel.addEventListener('change', () => { art2D.setQuality(Number(qualitySel.value)); window.renderFrame(state.frame); });
+
+  window.setDebugMode = (mode) => {
+    art2D.setDebugMode(mode);
+    debugSel.value = String(art2D.debugMode);
+    return art2D.debugMode;
+  };
+  window.setQuality = (q) => {
+    art2D.setQuality(q);
+    qualitySel.value = String(art2D.quality);
+    return art2D.quality;
+  };
+
+  sceneSel.addEventListener('change', () => { activateScene(sceneSel.value); window.renderFrame(state.frame); });
+  scrub.addEventListener('input', () => { state.playing = false; btnPlay.textContent = '播放'; window.renderFrame(Number(scrub.value)); });
+  btnPlay.addEventListener('click', () => { state.playing = !state.playing; btnPlay.textContent = state.playing ? '暫停' : '播放'; });
+
+  activateScene(qs.get('scene') || '2d:ink-wash');
+  if (qs.has('frame')) { state.playing = false; btnPlay.textContent = '播放'; window.renderFrame(Number(qs.get('frame'))); }
+  else window.renderFrame(0);
+
+  window.__VIDEO_READY__ = true;
+  window.dispatchEvent(new Event('video-ready'));
+
+  let lastTs = performance.now(), acc = 0;
+  function tick(ts) {
+    const dt = Math.min((ts - lastTs) / 1000, 0.1);
+    lastTs = ts;
+    if (state.playing) {
+      acc += dt;
+      if (acc >= 1 / META.fps) {
+        acc -= 1 / META.fps;
+        window.renderFrame((state.frame + 1) % META.durationFrames);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

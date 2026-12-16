@@ -1,0 +1,10 @@
+{
+  "words": {"along": "沿著", "contours": "等高線", "read": "讀山"},
+  "focus": "read",
+  "lines": {
+    "wide": [["along", "contours"], ["read"]],
+    "tall": [["along"], ["contours"], ["read"]]
+  },
+  "caption": "山徑手記　地形篇",
+  "nextLine": "線條越密，坡面越陡。"
+}

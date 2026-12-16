@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Programmatic Video Studio v6.3 — 統一人物／虛擬主播合成工作台</title>
+<style>
+  :root { --bg: #101218; --panel: #181c26; --border: #2c3344; --ink: #f3f1ea; --muted: #98a2b6; --accent: #5b8cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  body.render-only header, body.render-only .controls, body.render-only .info-bar { display: none; }
+  body.render-only .stage-wrap { padding: 0; }
+  body.render-only canvas { width: 100vw; height: 100vh; border: none; border-radius: 0; }
+  header {
+    padding: 13px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: rgba(91,140,255,0.2); color: #9dbaff; font-weight: 700; }
+  .controls {
+    display: flex; gap: 9px; align-items: center; flex-wrap: wrap;
+    padding: 10px 22px; background: #141821; border-bottom: 1px solid var(--border);
+  }
+  button, select, label.file-btn {
+    background: #232837; color: var(--ink); border: 1px solid #384056;
+    padding: 6px 11px; border-radius: 7px; font-size: 12px; cursor: pointer;
+  }
+  label.file-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(91,140,255,0.2); border-color: rgba(91,140,255,0.45); color: #cde0ff; font-weight: 600; }
+  label.file-btn input { display: none; }
+  input[type="range"] { width: 190px; accent-color: var(--accent); }
+  .stage-wrap { display: flex; flex-direction: column; align-items: center; padding: 16px 22px; gap: 10px; }
+  canvas { border-radius: 10px; border: 1px solid #2e3446; max-width: 100%; max-height: 76vh; width: auto; height: auto; }
+  .info-bar { font-size: 12px; color: var(--muted); text-align: center; max-width: 1080px; line-height: 1.5; }
+  .info-bar code { color: #c7d6ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmatic Video Studio v6.3 · 統一人物／虛擬主播合成工作台 <span class="badge">HeyGen × Live2D / 2.5D 共用圖層</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a href="./mg-kit-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #36456b;border-radius:6px;">120 款 MG 畫廊</a>
+    <a href="./color-palette-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #36456b;border-radius:6px;">33 套配色畫廊</a>
+  </div>
+</header>
+
+<div class="controls">
+  <button id="btnPlay">暫停</button>
+  <label style="font-size:12px;">Frame <input id="slider" type="range" min="0" max="179" value="68" /> <span id="fLabel">68</span>/179</label>
+  <select id="modeSel" title="講者版位模式">
+    <option value="timeline">自動時間軸轉場（全幅 → 分屏 → 圓框 → 夾心）</option>
+    <option value="pip-circle">圓形講者浮框（PiP Circle＋聲波光環）</option>
+    <option value="pip-squircle">圓角方框講者（PiP Squircle）</option>
+    <option value="pip-frame">拍立得／雜誌外框（PiP ThemeFrame）</option>
+    <option value="full-bleed">全幅底層講者（前景疊字與重點條）</option>
+    <option value="split-left">36/64 左右分屏（左講者＋右圖解）</option>
+    <option value="split-right">64/36 右側分屏（左圖解＋右講者）</option>
+    <option value="cutout-sandwich">2.5D 去背夾心層（背景大字 → 人物 → 前景卡）</option>
+  </select>
+  <select id="anchorSel" title="PiP 角落錨點">
+    <option value="br">右下角（BR）</option>
+    <option value="bl">左下角（BL）</option>
+    <option value="tr">右上角（TR）</option>
+    <option value="tl">左上角（TL）</option>
+  </select>
+  <select id="aspectSel" title="畫幅比例">
+    <option value="16x9">16:9 橫式（1280×720）</option>
+    <option value="9x16">9:16 豎式（720×1280）</option>
+  </select>
+  <select id="themeSel" title="切換 33 套色票"></select>
+  <label style="font-size:12px;"><input type="checkbox" id="chkSafe" /> 顯示安全區紅線</label>
+  <label class="file-btn">載入 HeyGen / Live2D 影片或去背圖<input id="fileInput" type="file" accept="video/*,image/*" /></label>
+</div>
+
+<div class="stage-wrap">
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div class="info-bar" id="infoBar"></div>
+</div>
+
+<script src="../lib/color-system.js"></script>
+<script src="../lib/mg-backdrops.js"></script>
+<script src="../lib/mg-stage-kit.js"></script>
+<script src="../lib/mg-diagram-kit.js"></script>
+<script src="../lib/presenter-layer.js"></script>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  if (qs.get('render') === '1' || qs.get('hud') === '0') document.body.classList.add('render-only');
+
+  let aspect = qs.get('aspect') || '16x9';
+  let W = Number(qs.get('w') || (aspect === '9x16' ? 720 : 1280));
+  let H = Number(qs.get('h') || (aspect === '9x16' ? 1280 : 720));
+  cv.width = W; cv.height = H;
+
+  const themeSel = document.getElementById('themeSel');
+  window.ColorSystem.CURATED_THEMES.forEach((t) => {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = `${t.tone === 'dark' ? '🌙' : '☀️'} ${t.name}`;
+    themeSel.appendChild(opt);
+  });
+
+  let modeKey = qs.get('mode') || 'pip-circle';
+  let anchorKey = qs.get('anchor') || (aspect === '9x16' ? 'tr' : 'br');
+  let themeKey = qs.get('palette') || 'look:midnight';
+  if (!window.ColorSystem.getTheme(themeKey)) themeKey = 'look:midnight';
+  let showSafe = qs.get('safe') === '1';
+  let curFrame = Number(qs.get('frame') || 68);
+  let playing = qs.get('render') !== '1';
+
+  // Synthetic deterministic demo host canvas (always available offline)
+  const hostCanvas = document.createElement('canvas');
+  hostCanvas.width = 640; hostCanvas.height = 640;
+  let uploadedMedia = null;
+  let uploadedKind = 'demo';
+
+  const TIMELINE_SEGMENTS = [
+    { startFrame: 0,   mode: 'full-bleed',      transitionFrames: 1,  scrim: 'bottom' },
+    { startFrame: 42,  mode: 'split-left',      transitionFrames: 18 },
+    { startFrame: 90,  mode: 'pip-circle',      transitionFrames: 18, anchor: 'br' },
+    { startFrame: 136, mode: 'cutout-sandwich', transitionFrames: 16, align: 'right' },
+  ];
+
+  function drawStageBg(th, frame) {
+    if (Array.isArray(th.bgGradient) && th.bgGradient.length === 3) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, th.bgGradient[0]);
+      g.addColorStop(0.52, th.bgGradient[1]);
+      g.addColorStop(1, th.bgGradient[2]);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.fillStyle = th.bg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    window.MGBackdrops.render(ctx, W, H, frame, th.defaultBackdrop || (th.dark ? 'mesh-flow-dark' : 'pastel-mesh-flow'), { accent: th.accent });
+  }
+
+  function drawSafeOverlay() {
+    const safe = window.PresenterLayer.getSafeMargins(W, H);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 82, 82, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(safe.left, safe.top, W - safe.left - safe.right, H - safe.top - safe.bottom);
+    ctx.fillStyle = 'rgba(255, 82, 82, 0.14)';
+    ctx.fillRect(0, H - safe.bottom, W, safe.bottom);
+    ctx.fillStyle = '#ff9898';
+    ctx.font = '700 13px monospace';
+    ctx.fillText(`SAFE AREA (${W}x${H}) · 底部字幕／平台保護區`, safe.left + 8, H - safe.bottom + 20);
+    ctx.restore();
+  }
+
+  function renderFrame(frame) {
+    const f = Math.max(0, Math.round(frame));
+    const t = (f % 180) / 179;
+    const th = window.ColorSystem.toMGTheme(themeKey);
+
+    const activeState = modeKey === 'timeline'
+      ? window.PresenterLayer.evalTimeline(f % 180, TIMELINE_SEGMENTS, W, H, { anchor: anchorKey, nameTag: 'AI 講解員' })
+      : window.PresenterLayer.computeModeRect(modeKey, W, H, { anchor: anchorKey });
+    const effMode = activeState.mode;
+
+    // Update demo avatar canvas (transparent when cutout-sandwich)
+    let media = uploadedMedia;
+    let rms = 0.4;
+    if (!media) {
+      rms = window.PresenterLayer.renderDemoHost(hostCanvas, f, {
+        theme: th,
+        transparentBg: effMode === 'cutout-sandwich',
+        fps: 30,
+      });
+      media = hostCanvas;
+    } else if (uploadedKind === 'video' && media.readyState >= 2) {
+      rms = Math.max(0, 0.4 + 0.45 * Math.sin(f * 0.42));
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    drawStageBg(th, f);
+
+    const safe = window.PresenterLayer.getSafeMargins(W, H);
+    const isVert = H > W;
+
+    if (effMode === 'full-bleed') {
+      // Presenter on BOTTOM layer, programmatic title & lower third on TOP
+      window.PresenterLayer.draw(ctx, W, H, f, media, { mode: 'full-bleed', scrim: 'bottom', rms }, th);
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${isVert ? 42 : 52}px "Noto Sans TC", sans-serif`;
+      ctx.fillText('底層講者模式 · HeyGen 全幅開場', safe.left + 16, H - safe.bottom - 52);
+      ctx.fillStyle = th.accent;
+      ctx.fillRect(safe.left + 16, H - safe.bottom - 34, 140, 5);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = `500 ${isVert ? 20 : 24}px "Noto Sans TC", sans-serif`;
+      ctx.fillText('主軸聲音驅動字級時間軸，MG 標題與字幕精準浮於前景安全區', safe.left + 16, H - safe.bottom + 2);
+      ctx.restore();
+    } else if (effMode === 'cutout-sandwich') {
+      // Sandwich depth: Background giant headline -> Cutout Presenter -> Foreground metric card
+      ctx.save();
+      ctx.fillStyle = window.ColorSystem.alpha(th.ink, th.dark ? 0.16 : 0.12);
+      ctx.font = `900 ${isVert ? 120 : 184}px "Noto Sans TC", sans-serif`;
+      ctx.fillText('FOCUS', safe.left, isVert ? H * 0.34 : H * 0.46);
+      ctx.fillStyle = th.ink;
+      ctx.font = `800 ${isVert ? 38 : 54}px "Noto Sans TC", sans-serif`;
+      ctx.fillText('去背人物夾心景深', safe.left, isVert ? safe.top + 54 : safe.top + 86);
+      ctx.restore();
+
+      // Middle layer: Transparent cutout presenter
+      window.PresenterLayer.draw(ctx, W, H, f, media, { mode: 'cutout-sandwich', align: 'right', rms }, th);
+
+      // Foreground layer: Metric card overlapping lower-left in front of presenter
+      const cardRect = isVert
+        ? { x: safe.left, y: H - safe.bottom - 220, w: W - safe.left - safe.right, h: 200 }
+        : { x: safe.left, y: H * 0.42, w: W * 0.44, h: H * 0.40 };
+      window.MGDiagramKit.DataStoryKit.metricWithSparkline(ctx, cardRect, {
+        label: '雙軌人物製程節省工時', from: 0, to: 82.5, unit: '%', decimals: 1,
+      }, Math.min(1, t * 1.4), th);
+    } else if (effMode === 'split-left' || effMode === 'split-right') {
+      // Split screen: MG Chart in the 64% panel + Presenter in the 36% panel
+      const chartRect = isVert
+        ? { x: safe.left, y: safe.top + H * 0.40, w: W - safe.left - safe.right, h: H * 0.38 }
+        : (effMode === 'split-left'
+          ? { x: W * 0.41, y: safe.top + 16, w: W * 0.54, h: H - safe.top - safe.bottom - 32 }
+          : { x: safe.left, y: safe.top + 16, w: W * 0.54, h: H - safe.top - safe.bottom - 32 });
+      window.MGDiagramKit.DataStoryKit.axisRescaleShock(ctx, chartRect, {
+        labels: ['2022', '2023', '2024', '2025', '2026'],
+        values: [20, 28, 36, 46, 158],
+        initialMax: 55, finalMax: 175,
+      }, Math.min(1, ((f % 120) / 119)), th);
+
+      window.PresenterLayer.draw(ctx, W, H, f, media, modeKey === 'timeline'
+        ? { segments: TIMELINE_SEGMENTS, anchor: anchorKey, nameTag: '講者視窗', rms }
+        : { mode: effMode, nameTag: '講者視窗', rms }, th);
+    } else {
+      // PiP modes (pip-circle / pip-squircle / pip-frame): Full MG stage + Presenter floating on top
+      const chartRect = isVert
+        ? { x: safe.left, y: safe.top + 140, w: W - safe.left - safe.right, h: H * 0.48 }
+        : { x: safe.left + 20, y: safe.top + 20, w: W * 0.72, h: H - safe.top - safe.bottom - 30 };
+      window.MGDiagramKit.DataStoryKit.axisRescaleShock(ctx, chartRect, {
+        labels: ['Q1', 'Q2', 'Q3', 'Q4', '2026'],
+        values: [18, 26, 35, 44, 152],
+        initialMax: 50, finalMax: 170,
+      }, Math.min(1, ((f % 120) / 119)), th);
+
+      window.PresenterLayer.draw(ctx, W, H, f, media, modeKey === 'timeline'
+        ? { segments: TIMELINE_SEGMENTS, anchor: anchorKey, nameTag: 'HOST', rms }
+        : { mode: effMode, anchor: anchorKey, frameKind: 'polaroid', nameTag: 'HOST', rms }, th);
+    }
+
+    if (showSafe) drawSafeOverlay();
+
+    document.getElementById('infoBar').innerHTML =
+      `目前模式：<b>${effMode}</b>${modeKey === 'timeline' ? '（時間軸自動演進）' : ''} ｜ 畫幅 <code>${W}×${H}</code> ｜ 色票 <code>${th.id}</code> ｜ 講者來源：<code>${uploadedKind === 'demo' ? '內建確定性示意講者' : uploadedKind}</code>`;
+  }
+
+  window.renderFrame = renderFrame;
+  window.__VIDEO_READY__ = true;
+
+  // Bind controls
+  const slider = document.getElementById('slider');
+  const fLabel = document.getElementById('fLabel');
+  const btnPlay = document.getElementById('btnPlay');
+  const modeSel = document.getElementById('modeSel');
+  const anchorSel = document.getElementById('anchorSel');
+  const aspectSel = document.getElementById('aspectSel');
+  const chkSafe = document.getElementById('chkSafe');
+
+  modeSel.value = modeKey;
+  anchorSel.value = anchorKey;
+  aspectSel.value = aspect;
+  themeSel.value = themeKey;
+  chkSafe.checked = showSafe;
+
+  modeSel.onchange = (e) => { modeKey = e.target.value; renderFrame(curFrame); };
+  anchorSel.onchange = (e) => { anchorKey = e.target.value; renderFrame(curFrame); };
+  themeSel.onchange = (e) => { themeKey = e.target.value; renderFrame(curFrame); };
+  chkSafe.onchange = (e) => { showSafe = e.target.checked; renderFrame(curFrame); };
+  aspectSel.onchange = (e) => {
+    aspect = e.target.value;
+    W = aspect === '9x16' ? 720 : 1280;
+    H = aspect === '9x16' ? 1280 : 720;
+    cv.width = W; cv.height = H;
+    renderFrame(curFrame);
+  };
+  slider.oninput = (e) => { playing = false; btnPlay.textContent = '播放'; curFrame = Number(e.target.value); fLabel.textContent = curFrame; renderFrame(curFrame); };
+  btnPlay.onclick = () => { playing = !playing; btnPlay.textContent = playing ? '暫停' : '播放'; };
+
+  document.getElementById('fileInput').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    if (file.type.startsWith('video/')) {
+      const v = document.createElement('video');
+      v.src = url; v.loop = true; v.muted = true; v.playsInline = true;
+      v.onloadeddata = () => { uploadedMedia = v; uploadedKind = `影片 (${file.name})`; v.play().catch(() => {}); renderFrame(curFrame); };
+    } else {
+      const img = new Image();
+      img.onload = () => { uploadedMedia = img; uploadedKind = `圖片 (${file.name})`; renderFrame(curFrame); };
+      img.src = url;
+    }
+  };
+
+  renderFrame(curFrame);
+  if (qs.get('render') !== '1') {
+    setInterval(() => {
+      if (!playing) return;
+      curFrame = (curFrame + 1) % 180;
+      slider.value = curFrame; fLabel.textContent = curFrame;
+      renderFrame(curFrame);
+    }, 33);
+  }
+})();
+</script>
+</body>
+</html>

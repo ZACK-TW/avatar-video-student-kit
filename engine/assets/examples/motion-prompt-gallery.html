@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Motion Prompt 636 項全收錄離線動態畫廊 — Programmatic Video Studio</title>
+<style>
+  :root {
+    --bg: #111319;
+    --panel: #191d26;
+    --panel2: #202532;
+    --border: #2c3344;
+    --ink: #f2efe7;
+    --muted: #98a2b3;
+    --accent: #e05a47;
+    --accent-soft: #362022;
+    --blue: #6aa4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding-bottom: 76px;
+  }
+  body.render-only header,
+  body.render-only .toolbar,
+  body.render-only .tabs,
+  body.render-only .grid-wrap,
+  body.render-only .inspector-info,
+  body.render-only .pick-bar { display: none !important; }
+  body.render-only { padding: 0; background: #000; }
+  body.render-only .inspector { padding: 0; border: none; background: transparent; display: block; }
+  body.render-only #stageCanvas { width: 100vw; height: 100vh; max-width: none; border: none; border-radius: 0; }
+  body.clay-mode canvas { filter: grayscale(1) contrast(1.08) brightness(0.96); }
+  button.clay-on { background: #4b5563; border-color: #cbd5e1; color: #fff; font-weight: 700; }
+
+  header {
+    padding: 12px 22px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #ff9c8f; font-weight: 700; }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .nav-links a {
+    color: #9dbaff; font-size: 12px; text-decoration: none;
+    padding: 5px 10px; border: 1px solid #35415e; border-radius: 6px;
+  }
+  .nav-links a:hover { background: #222a3d; }
+
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 10px 22px; background: #151821; border-bottom: 1px solid var(--border);
+  }
+  button, select, input[type="search"], input[type="text"] {
+    background: #252b38; color: var(--ink); border: 1px solid #394154;
+    padding: 6px 11px; border-radius: 6px; font-size: 12px; font-family: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #5a6682; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.picked { background: #1e4d3b; border-color: #2ea67a; color: #b9f6de; font-weight: 700; }
+  input[type="search"] { width: 260px; }
+  input[type="range"] { width: 190px; accent-color: var(--accent); }
+
+  .tabs {
+    display: flex; gap: 6px; padding: 10px 22px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); background: #13161e;
+  }
+  .tab {
+    background: #1c202b; border: 1px solid var(--border); color: var(--muted);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; cursor: pointer;
+  }
+  .tab:hover { color: var(--ink); border-color: #4b556d; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+  .inspector {
+    display: grid;
+    grid-template-columns: minmax(340px, 600px) 1fr;
+    gap: 18px;
+    padding: 16px 22px;
+    background: #161a24;
+    border-bottom: 1px solid var(--border);
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .inspector { grid-template-columns: 1fr; }
+  }
+  .stage-col { display: flex; flex-direction: column; gap: 8px; }
+  #stageCanvas {
+    width: 100%; height: auto; border-radius: 10px;
+    border: 1px solid #353d52; background: #0d111a; display: block;
+  }
+  .stage-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .inspector-info h2 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .id-pill { font-family: ui-monospace, Consolas, monospace; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: #262e42; color: #9dbaff; }
+  .pack-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #262c3a; color: #cfd6e4; }
+  .meaning { font-size: 14px; color: #e5e9f0; margin: 0 0 8px; }
+  .ask-box {
+    background: #1d2230; border-left: 3px solid var(--accent);
+    padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 13px; margin: 8px 0 10px;
+  }
+  .ask-box small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+  .spec-list { margin: 6px 0 10px; padding-left: 18px; font-size: 12px; color: #c4ccdc; line-height: 1.55; max-height: 155px; overflow: auto; }
+  .studio-map {
+    font-size: 12px; color: #a7b4cc; background: #141822; border: 1px solid #283044;
+    padding: 7px 10px; border-radius: 6px; margin-bottom: 10px;
+  }
+  .studio-map code { color: #ffd089; }
+  .action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .grid-wrap { padding: 14px 22px 24px; }
+  .grid-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color .15s ease, transform .15s ease;
+    cursor: pointer;
+  }
+  .card:hover { border-color: #55617d; transform: translateY(-1px); }
+  .card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card.is-picked { border-color: #2ea67a; }
+  .card canvas { width: 100%; height: auto; display: block; background: #0f1524; aspect-ratio: 539 / 208; }
+  .card-body { padding: 9px 11px 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-meaning { font-size: 12px; color: #ced5e3; line-height: 1.4; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 6px; }
+  .mini-pick { padding: 3px 9px; font-size: 11px; }
+
+  .pick-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #171b26ee; backdrop-filter: blur(8px);
+    border-top: 1px solid #353f57;
+    padding: 10px 22px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .pick-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex: 1; min-width: 180px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #22354a; color: #d9ecff; border: 1px solid #38587a;
+    border-radius: 999px; padding: 3px 9px; font-size: 12px;
+  }
+  .chip button { border: none; background: transparent; color: #ff9c8f; padding: 0 2px; font-size: 13px; }
+  .toast {
+    position: fixed; top: 18px; right: 22px; z-index: 90;
+    background: #1d4d39; color: #dcffef; border: 1px solid #34a878;
+    padding: 8px 14px; border-radius: 8px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    Motion Prompt 離線動態畫廊
+    <span class="badge" id="totalBadge">11 包 · 264 項 · 100% 離線可播</span>
+  </h1>
+  <div class="nav-links">
+    <a href="./mg-kit-gallery.html">120 款 MG 畫廊</a>
+    <a href="./kinetic-text-gallery.html">81 款文字動效</a>
+    <a href="./artistic-gallery.html">34 種藝術風格</a>
+    <a href="./color-palette-gallery.html">33 套配色</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <input id="searchBox" type="search" placeholder="搜尋編號(#032)、繁中/英文名稱、標籤或用途..." />
+  <button id="btnGridPlay">暫停全部縮圖</button>
+  <select id="speedSel" title="播放倍速">
+    <option value="0.5">0.5× 慢速觀察</option>
+    <option value="1" selected>1.0× 原速</option>
+    <option value="1.5">1.5× 加速</option>
+  </select>
+  <span style="font-size:12px;color:var(--muted);">MIT License © 2026 Shohei Ohtaki · 支援 <code>?demo=001&amp;render=1</code> 無頭算片</span>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<section class="inspector" id="inspector">
+  <div class="stage-col">
+    <canvas id="stageCanvas" width="1078" height="416"></canvas>
+    <div class="stage-controls">
+      <button id="btnStagePlay">暫停預覽</button>
+      <label>時間 <input id="timeSlider" type="range" min="0" max="470" value="0" /> <span id="timeLabel">0.00s / 4.70s</span></label>
+    </div>
+  </div>
+  <div class="inspector-info">
+    <h2 id="insTitle"></h2>
+    <p class="meaning" id="insMeaning"></p>
+    <div class="ask-box">
+      <small>對 AI 的說法範例</small>
+      <div id="insAsk"></div>
+    </div>
+    <div class="studio-map" id="insStudio"></div>
+    <ul class="spec-list" id="insSpec"></ul>
+    <div class="action-row">
+      <button class="primary" id="btnPickCurrent">＋ 加入選取清單</button>
+      <button id="btnCopySpec">複製編號與規格</button>
+      <button id="btnCopyPrompt">複製 Google Flow / Veo 提示詞</button>
+      <button id="btnCopyCli">複製 CLI 指令</button>
+    </div>
+  </div>
+</section>
+
+<main class="grid-wrap">
+  <div class="grid-meta">
+    <span id="gridCount"></span>
+    <span>點擊任一卡片於上方放大檢視與逐幀拖曳</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="pick-bar">
+  <strong style="font-size:12px;white-space:nowrap;">已選清單 (<span id="pickCount">0</span>)</strong>
+  <div class="pick-chips" id="pickChips"><span style="font-size:12px;color:var(--muted);">尚未選取項目（可點選卡片上的「選取」收集多個動效／運鏡）</span></div>
+  <input id="pickNote" type="text" placeholder="備註（例如：開場標題用 #005、轉場用 #032）" style="width:240px;" />
+  <button id="btnSendToAi" class="primary" style="display:none;background:#2ea67a;border-color:#2ea67a;">送出給 AI（Send to AI）</button>
+  <button class="primary" id="btnCopyPicks">複製所選清單給 AI</button>
+  <button id="btnClearPicks">清空</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  window.MotionPrompt = {
+    packs: {},
+    pack: function (name, factory) {
+      try {
+        this.packs[name] = factory();
+      } catch (err) {
+        console.error('MotionPrompt pack init failed:', name, err);
+      }
+    }
+  };
+</script>
+<script src="../data/motion-prompt-catalog.js"></script>
+<script src="../lib/motion-prompt-adapter.js"></script>
+<script src="../lib/motion-prompt-packs/motion/pack.js"></script>
+<script src="../lib/motion-prompt-packs/motion2/pack.js"></script>
+<script src="../lib/motion-prompt-packs/camera/pack.js"></script>
+<script src="../lib/motion-prompt-packs/ui/pack.js"></script>
+<script src="../lib/motion-prompt-packs/lp/pack.js"></script>
+<script src="../lib/motion-prompt-packs/photo/pack.js"></script>
+<script src="../lib/motion-prompt-packs/aiux/pack.js"></script>
+<script src="../lib/motion-prompt-packs/scenes/pack.js"></script>
+<script src="../lib/motion-prompt-packs/uxmotion/pack.js"></script>
+<script src="../lib/motion-prompt-packs/mgstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/explainer/pack.js"></script>
+<script src="../lib/motion-prompt-packs/webfx/pack.js"></script>
+<script src="../lib/motion-prompt-packs/vibefx/pack.js"></script>
+<script src="../lib/motion-prompt-packs/drawstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/infostyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/artstyles/pack.js"></script>
+<script src="../lib/motion-prompt-packs/lineart/pack.js"></script>
+<script src="../lib/motion-prompt-packs/sakuga/pack.js"></script>
+
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const catalog = window.MOTION_PROMPT_CATALOG;
+  const packs = window.MotionPrompt.packs;
+  const Adapter = window.MotionPromptAdapter;
+
+  if (!catalog || !Array.isArray(catalog.elements)) {
+    document.body.innerHTML = '<p style="padding:24px;color:#ff9c8f;">找不到離線目錄資料 ../data/motion-prompt-catalog.js</p>';
+    return;
+  }
+
+  const byId = new Map(catalog.elements.map(e => [e.id, e]));
+  const byUpstream = new Map(catalog.elements.filter(e => e.upstream).map(e => [String(e.upstream).padStart(3, '0'), e]));
+  const packMetaByName = new Map(catalog.packs.map(p => [p.pack, p]));
+  const pickUrl = qs.get('pickUrl') || '';
+  const btnSendToAi = document.getElementById('btnSendToAi');
+  if (pickUrl && btnSendToAi) btnSendToAi.style.display = 'inline-block';
+
+  // Inject clay/wireframe toggle into toolbar
+  const toolbarEl = document.querySelector('.toolbar');
+  if (toolbarEl && !document.getElementById('btnClayMode')) {
+    const clayBtn = document.createElement('button');
+    clayBtn.id = 'btnClayMode';
+    clayBtn.textContent = '白模模式：關';
+    clayBtn.title = '去色去材質，純看運動骨架、緩動與時序';
+    clayBtn.onclick = () => {
+      const on = document.body.classList.toggle('clay-mode');
+      clayBtn.classList.toggle('clay-on', on);
+      clayBtn.textContent = on ? '白模模式：開' : '白模模式：關';
+    };
+    toolbarEl.appendChild(clayBtn);
+  }
+  const h1Badge = document.querySelector('header .badge');
+  if (h1Badge) h1Badge.textContent = `${catalog.packs.length} 包 · ${catalog.count} 項`;
+
+  const isRenderOnly = qs.get('render') === '1' || qs.get('hud') === '0';
+  if (isRenderOnly) document.body.classList.add('render-only');
+
+  const stageCanvas = document.getElementById('stageCanvas');
+  const stageCtx = stageCanvas.getContext('2d');
+  const timeSlider = document.getElementById('timeSlider');
+  const timeLabel = document.getElementById('timeLabel');
+  const btnStagePlay = document.getElementById('btnStagePlay');
+  const btnGridPlay = document.getElementById('btnGridPlay');
+  const speedSel = document.getElementById('speedSel');
+  const searchBox = document.getElementById('searchBox');
+  const tabsEl = document.getElementById('tabs');
+  const gridEl = document.getElementById('grid');
+  const gridCountEl = document.getElementById('gridCount');
+  const toastEl = document.getElementById('toast');
+
+  let activePack = (qs.get('pack') || 'all').toLowerCase();
+  let query = '';
+  const rawSel = (qs.get('demo') || location.hash.replace(/^#/, '') || '').replace(/^#/, '');
+  let selectedId = byId.has(rawSel) ? rawSel : (byUpstream.get(rawSel.padStart(3, '0'))?.id || catalog.elements[0].id);
+
+  let stagePlaying = !isRenderOnly;
+  let gridPlaying = !isRenderOnly;
+  let speed = 1.0;
+  let stageTime = 0;
+  let lastTs = performance.now();
+  const pickedIds = [];
+  const visibleCanvases = new Map();
+
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(label)).catch(() => fallbackCopy(text, label));
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
+  function fallbackCopy(text, label) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast(label);
+  }
+
+  function getCell(el) {
+    const pk = packs[el.pack];
+    if (!pk || !pk.cells) return null;
+    const idx = Math.max(0, parseInt(el.no, 10) - 1);
+    return { pk, fn: pk.cells[idx] };
+  }
+
+  function drawElementToCanvas(canvas, ctx, el, u) {
+    const res = getCell(el);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!res || typeof res.fn !== 'function') {
+      ctx.fillStyle = '#1b2130';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#98a2b3';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Pack unavailable: ' + el.pack, 16, 30);
+      return;
+    }
+    const cardW = res.pk.width || el.width || 539;
+    const cardH = res.pk.height || el.height || 208;
+    Adapter.drawCell(ctx, res.fn, u, {
+      x: 0, y: 0, width: canvas.width, height: canvas.height,
+      cardW, cardH, fit: 'contain', clip: true
+    });
+  }
+
+  // Headless deterministic hook for v2_cli.mjs / Chrome CDP
+  window.renderFrame = function (frame, fps = 30) {
+    const el = byId.get(selectedId);
+    if (!el) return;
+    const cyc = el.cycle || 4.7;
+    const u = Adapter.frameToU(frame, fps, { cycle: cyc, mode: 'loop' });
+    drawElementToCanvas(stageCanvas, stageCtx, el, u);
+  };
+
+  function updateInspector() {
+    const el = byId.get(selectedId);
+    const pm = packMetaByName.get(el.pack);
+    const cyc = el.cycle || 4.7;
+
+    if (isRenderOnly) {
+      const rw = Number(qs.get('w') || el.width * 2);
+      const rh = Number(qs.get('h') || el.height * 2);
+      stageCanvas.width = rw;
+      stageCanvas.height = rh;
+    } else {
+      stageCanvas.width = (el.width || 539) * 2;
+      stageCanvas.height = (el.height || 208) * 2;
+    }
+
+    timeSlider.max = String(Math.round(cyc * 100));
+    stageTime = stageTime % cyc;
+    timeSlider.value = String(Math.round(stageTime * 100));
+    timeLabel.textContent = `${stageTime.toFixed(2)}s / ${cyc.toFixed(2)}s`;
+
+    document.getElementById('insTitle').innerHTML =
+      `<span class="id-pill">#${el.id}</span> ${el.nameZhHant} <span style="color:var(--muted);font-weight:400;font-size:14px;">(${el.nameEn})</span> <span class="pack-pill">${el.pack} · ${el.width}×${el.height} · ${cyc}s</span>`;
+    document.getElementById('insMeaning').textContent = `${el.meaningZhHant} — ${el.summaryEn}`;
+    document.getElementById('insAsk').textContent = el.askZhHant;
+
+    const map = pm && pm.studioMapping;
+    document.getElementById('insStudio').innerHTML = map
+      ? `<strong>本製程對應</strong>：<code>${map.skills.join(', ')}</code> → <code>${map.modules.join(', ')}</code><br/>${map.usage}`
+      : '';
+
+    const specUl = document.getElementById('insSpec');
+    specUl.innerHTML = '';
+    for (const line of (el.specEn || [])) {
+      const li = document.createElement('li');
+      li.textContent = line;
+      specUl.appendChild(li);
+    }
+
+    const btnPick = document.getElementById('btnPickCurrent');
+    const isPicked = pickedIds.includes(el.id);
+    btnPick.textContent = isPicked ? '✓ 已在選取清單（點擊移除）' : '＋ 加入選取清單';
+    btnPick.className = isPicked ? 'picked' : 'primary';
+
+    document.querySelectorAll('.card').forEach(c => {
+      c.classList.toggle('selected', c.dataset.id === selectedId);
+    });
+    drawElementToCanvas(stageCanvas, stageCtx, el, stageTime);
+  }
+
+  function renderPickBar() {
+    document.getElementById('pickCount').textContent = String(pickedIds.length);
+    const chips = document.getElementById('pickChips');
+    if (pickedIds.length === 0) {
+      chips.innerHTML = '<span style="font-size:12px;color:var(--muted);">尚未選取項目（可點選卡片上的「選取」收集多個動效／運鏡）</span>';
+    } else {
+      chips.innerHTML = '';
+      for (const id of pickedIds) {
+        const el = byId.get(id);
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.innerHTML = `#${id} ${el.nameZhHant} <button title="移除">×</button>`;
+        span.querySelector('button').onclick = () => togglePick(id);
+        chips.appendChild(span);
+      }
+    }
+    document.querySelectorAll('.card').forEach(c => {
+      const picked = pickedIds.includes(c.dataset.id);
+      c.classList.toggle('is-picked', picked);
+      const b = c.querySelector('.mini-pick');
+      if (b) {
+        b.textContent = picked ? '✓ 已選' : '＋ 選取';
+        b.className = picked ? 'mini-pick picked' : 'mini-pick';
+      }
+    });
+    const curBtn = document.getElementById('btnPickCurrent');
+    const curPicked = pickedIds.includes(selectedId);
+    curBtn.textContent = curPicked ? '✓ 已在選取清單（點擊移除）' : '＋ 加入選取清單';
+    curBtn.className = curPicked ? 'picked' : 'primary';
+  }
+
+  function togglePick(id) {
+    const idx = pickedIds.indexOf(id);
+    if (idx >= 0) pickedIds.splice(idx, 1);
+    else pickedIds.push(id);
+    renderPickBar();
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+    const allBtn = document.createElement('button');
+    allBtn.className = 'tab' + (activePack === 'all' ? ' active' : '');
+    allBtn.textContent = `全部 (${catalog.count})`;
+    allBtn.onclick = () => { activePack = 'all'; renderTabs(); renderGrid(); };
+    tabsEl.appendChild(allBtn);
+
+    for (const p of catalog.packs) {
+      const b = document.createElement('button');
+      b.className = 'tab' + (activePack === p.pack ? ' active' : '');
+      b.textContent = `${p.pack} · ${p.titleZhHant} (${p.count})`;
+      b.onclick = () => { activePack = p.pack; renderTabs(); renderGrid(); };
+      tabsEl.appendChild(b);
+    }
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const cv = entry.target;
+      const el = byId.get(cv.dataset.id);
+      if (!el) continue;
+      if (entry.isIntersecting) {
+        visibleCanvases.set(cv, { ctx: cv.getContext('2d'), el });
+      } else {
+        visibleCanvases.delete(cv);
+      }
+    }
+  }, { rootMargin: '120px' });
+
+  function renderGrid() {
+    io.disconnect();
+    visibleCanvases.clear();
+    gridEl.innerHTML = '';
+
+    const q = query.trim().toLowerCase();
+    const list = catalog.elements.filter(e => {
+      if (activePack !== 'all' && e.pack !== activePack) return false;
+      if (!q) return true;
+      const hay = `${e.id} #${e.id} ${e.pack} ${e.category} ${e.nameZhHant} ${e.nameEn} ${e.meaningZhHant} ${e.meaningEn} ${(e.tags || []).join(' ')}`.toLowerCase();
+      return q.split(/\s+/).every(tok => hay.includes(tok));
+    });
+
+    gridCountEl.textContent = `顯示 ${list.length} / ${catalog.count} 項`;
+    const frag = document.createDocumentFragment();
+    for (const e of list) {
+      const card = document.createElement('div');
+      card.className = 'card' + (e.id === selectedId ? ' selected' : '') + (pickedIds.includes(e.id) ? ' is-picked' : '');
+      card.dataset.id = e.id;
+
+      const cv = document.createElement('canvas');
+      cv.width = e.width || 539;
+      cv.height = e.height || 208;
+      cv.dataset.id = e.id;
+      card.appendChild(cv);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+      body.innerHTML = `
+        <div class="card-top">
+          <span class="card-title">#${e.id} ${e.nameZhHant}</span>
+          <span class="pack-pill">${e.pack}</span>
+        </div>
+        <div class="card-sub">${e.nameEn}</div>
+        <div class="card-meaning">${e.meaningZhHant}</div>
+        <div class="card-foot">
+          <span style="font-size:11px;color:var(--muted);">${e.cycle}s</span>
+          <button class="mini-pick ${pickedIds.includes(e.id) ? 'picked' : ''}">${pickedIds.includes(e.id) ? '✓ 已選' : '＋ 選取'}</button>
+        </div>
+      `;
+      body.querySelector('.mini-pick').onclick = (ev) => {
+        ev.stopPropagation();
+        togglePick(e.id);
+      };
+      card.onclick = () => {
+        selectedId = e.id;
+        stageTime = 0;
+        updateInspector();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      card.appendChild(body);
+      frag.appendChild(card);
+      io.observe(cv);
+    }
+    gridEl.appendChild(frag);
+  }
+
+  // Controls
+  btnStagePlay.onclick = () => {
+    stagePlaying = !stagePlaying;
+    btnStagePlay.textContent = stagePlaying ? '暫停預覽' : '繼續播放';
+  };
+  btnGridPlay.onclick = () => {
+    gridPlaying = !gridPlaying;
+    btnGridPlay.textContent = gridPlaying ? '暫停全部縮圖' : '播放全部縮圖';
+  };
+  speedSel.onchange = () => { speed = Number(speedSel.value) || 1; };
+  timeSlider.oninput = () => {
+    stagePlaying = false;
+    btnStagePlay.textContent = '繼續播放';
+    stageTime = Number(timeSlider.value) / 100;
+    const el = byId.get(selectedId);
+    timeLabel.textContent = `${stageTime.toFixed(2)}s / ${(el.cycle || 4.7).toFixed(2)}s`;
+    drawElementToCanvas(stageCanvas, stageCtx, el, stageTime);
+  };
+  searchBox.oninput = () => { query = searchBox.value; renderGrid(); };
+
+  document.getElementById('btnPickCurrent').onclick = () => togglePick(selectedId);
+  document.getElementById('btnCopySpec').onclick = () => {
+    const el = byId.get(selectedId);
+    const text = [
+      `Motion Prompt #${el.id} · ${el.nameZhHant} (${el.nameEn}) [${el.pack}]`,
+      `說明：${el.meaningZhHant}`,
+      `說法：${el.askZhHant}`,
+      `Spec:\n- ${(el.specEn || []).join('\n- ')}`,
+      `Demo: https://showheyohtaki.github.io/motion-prompt/#${el.id}`
+    ].join('\n');
+    copyText(text, `已複製 #${el.id} 規格`);
+  };
+  document.getElementById('btnCopyPrompt').onclick = () => {
+    const el = byId.get(selectedId);
+    copyText(Adapter.buildPrompt(el, { subject: '<填入本鏡主體>', aspect: '16:9' }), `已複製 #${el.id} 提示詞`);
+  };
+  document.getElementById('btnCopyCli').onclick = () => {
+    copyText(`node programmatic-video/scripts/v2_cli.mjs motion-prompt-spec ${selectedId}`, `已複製 #${selectedId} CLI 指令`);
+  };
+  if (btnSendToAi) {
+    btnSendToAi.onclick = async () => {
+      if (pickedIds.length === 0) { toast('請先選取至少一個項目'); return; }
+      const note = document.getElementById('pickNote').value.trim();
+      try {
+        const res = await fetch(pickUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: pickedIds, note }),
+        });
+        if (res.ok) toast(`已將 ${pickedIds.length} 個項目送回 AI！可回到終端繼續`);
+        else toast('送出失敗：HTTP ' + res.status);
+      } catch (err) {
+        toast('送出失敗：' + err.message);
+      }
+    };
+  }
+  document.getElementById('btnCopyPicks').onclick = () => {
+    if (pickedIds.length === 0) { toast('請先選取至少一個項目'); return; }
+    const note = document.getElementById('pickNote').value.trim();
+    const lines = [
+      `我在 Motion Prompt 離線畫廊挑選了以下 ${pickedIds.length} 個項目：`,
+      ...pickedIds.map(id => {
+        const e = byId.get(id);
+        return `- #${e.id} ${e.nameZhHant} (${e.nameEn}) [${e.pack}] — ${e.meaningZhHant}`;
+      }),
+      note ? `\n備註：${note}` : ''
+    ].filter(Boolean);
+    copyText(lines.join('\n'), `已複製 ${pickedIds.length} 個所選項目`);
+  };
+  document.getElementById('btnClearPicks').onclick = () => {
+    pickedIds.length = 0;
+    renderPickBar();
+  };
+
+  // Animation loop (30fps throttled for low CPU, smooth playback)
+  let gridClock = 0;
+  function tick(now) {
+    const dt = Math.min(0.1, (now - lastTs) / 1000) * speed;
+    lastTs = now;
+
+    if (!isRenderOnly) {
+      const sel = byId.get(selectedId);
+      const cyc = sel.cycle || 4.7;
+      if (stagePlaying) {
+        stageTime = (stageTime + dt) % cyc;
+        timeSlider.value = String(Math.round(stageTime * 100));
+        timeLabel.textContent = `${stageTime.toFixed(2)}s / ${cyc.toFixed(2)}s`;
+        drawElementToCanvas(stageCanvas, stageCtx, sel, stageTime);
+      }
+
+      if (gridPlaying) {
+        gridClock += dt;
+        for (const [cv, entry] of visibleCanvases.entries()) {
+          const u = gridClock % (entry.el.cycle || 4.7);
+          drawElementToCanvas(cv, entry.ctx, entry.el, u);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+  }
+
+  // Wait for artstyle WebP images if ready promise exists, then draw initial frame
+  renderTabs();
+  renderGrid();
+  renderPickBar();
+  updateInspector();
+
+  const artReady = packs.artstyle && packs.artstyle.ready;
+  if (artReady && typeof artReady.then === 'function') {
+    artReady.then(() => {
+      updateInspector();
+      for (const [cv, entry] of visibleCanvases.entries()) {
+        drawElementToCanvas(cv, entry.ctx, entry.el, 1.5);
+      }
+    }).catch(() => {});
+  }
+
+  if (isRenderOnly) {
+    const f = Number(qs.get('frame') || 30);
+    window.renderFrame(f, Number(qs.get('fps') || 30));
+  } else {
+    requestAnimationFrame(tick);
+  }
+})();
+</script>
+</body>
+</html>

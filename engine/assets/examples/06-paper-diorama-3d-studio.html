@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3D 立體書／紙雕微縮電影工作台（Zero-CDN v4）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #1b1c1f;
+      color: #f2efe6;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    #hud {
+      width: 100%;
+      max-width: 1280px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: #23252a;
+      border-bottom: 1px solid #353941;
+      font-size: 13px;
+    }
+    #hud select, #hud button, #hud input[type="range"] {
+      background: #2f333a;
+      color: #f2efe6;
+      border: 1px solid #484e58;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #hud button:hover { background: #3f4550; }
+    #wrap {
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+      width: 100%;
+    }
+    #stage {
+      display: block;
+      max-width: 100%;
+      max-height: 82vh;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      background: #f2efe6;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #33463c;
+      color: #d7f0df;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <strong>3D 立體紙雕工作台</strong>
+    <select id="presetSel">
+      <option value="harbor-town">01 紙雕海港小鎮 (harbor-town)</option>
+      <option value="science-magnet">02 磁鐵與磁力線教具 (science-magnet)</option>
+      <option value="mineral-pavilion">03 和紙空間亭閣 (mineral-pavilion)</option>
+      <option value="forest-diorama">04 微縮森林紙雕 (forest-diorama)</option>
+    </select>
+    <select id="aspectSel">
+      <option value="1280x720">16:9 橫式 (1280×720)</option>
+      <option value="1080x1920">9:16 Reels (1080×1920)</option>
+      <option value="1080x1080">1:1 方形 (1080×1080)</option>
+    </select>
+    <button id="playBtn">▶ 播放</button>
+    <input id="scrub" type="range" min="0" max="239" value="120" style="width:200px;" />
+    <span id="frameLbl">F120 / 240</span>
+    <span id="clipBadge" class="badge">clips: 0</span>
+    <button id="wavBtn">下載氈音＋紙音 WAV</button>
+  </div>
+
+  <div id="wrap">
+    <canvas id="stage" width="1280" height="720"></canvas>
+  </div>
+
+  <script src="../lib/motion-physics.js"></script>
+  <script src="../lib/acoustic-synth.js"></script>
+  <script src="../lib/paper-diorama-3d.js"></script>
+  <script>
+    (function () {
+      const qs = new URLSearchParams(location.search);
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const presetSel = document.getElementById('presetSel');
+      const aspectSel = document.getElementById('aspectSel');
+      const scrub = document.getElementById('scrub');
+      const frameLbl = document.getElementById('frameLbl');
+      const clipBadge = document.getElementById('clipBadge');
+      const playBtn = document.getElementById('playBtn');
+      const wavBtn = document.getElementById('wavBtn');
+
+      const FPS = Number(qs.get('fps') || 30);
+      const TOTAL_FRAMES = Number(qs.get('frames') || 240);
+      const initW = Number(qs.get('w') || 1280);
+      const initH = Number(qs.get('h') || 720);
+      const initPreset = qs.get('preset') || 'harbor-town';
+      const customTitle = qs.get('title');
+      const customSub = qs.get('subtitle');
+
+      if (qs.get('hud') === '0') {
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('wrap').style.padding = '0';
+      }
+
+      canvas.width = initW;
+      canvas.height = initH;
+      scrub.max = String(TOTAL_FRAMES - 1);
+      presetSel.value = initPreset in PaperDiorama3D.DIORAMA_PRESETS ? initPreset : 'harbor-town';
+
+      const renderer = new PaperDiorama3D.NativeDioramaRenderer(canvas, presetSel.value);
+      let curFrame = Number(qs.get('frame') || 120);
+      let playing = false;
+      let lastVisibleTexts = [];
+
+      function syncMetaAndEvents() {
+        window.__VIDEO_META__ = {
+          fps: FPS,
+          durationFrames: TOTAL_FRAMES,
+          durationSec: TOTAL_FRAMES / FPS,
+          width: canvas.width,
+          height: canvas.height,
+          preset: presetSel.value,
+        };
+        window.DUR = TOTAL_FRAMES / FPS;
+        window.EV = renderer.getEvents();
+        const clip = renderer.checkClips(3.0);
+        clipBadge.textContent = clip.ok ? 'clips: 0 (PASS)' : `clips: ${clip.clipCount} (WARN)`;
+      }
+
+      function drawTitleOverlay(t) {
+        const spec = renderer.spec;
+        const title = customTitle !== null ? customTitle : (spec.title || '');
+        const sub = customSub !== null ? customSub : (spec.subtitle || '');
+        lastVisibleTexts = [];
+        if (!title || t < 0.8 || t > (TOTAL_FRAMES / FPS) - 0.5) return;
+
+        const alpha = MotionPhysics.smootherstep(0.8, 1.35, t) * (1 - MotionPhysics.smootherstep((TOTAL_FRAMES / FPS) - 1.0, (TOTAL_FRAMES / FPS) - 0.5, t));
+        if (alpha <= 0.02) return;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        const isDark = spec.light === 'dusk_harbor';
+        const padX = Math.round(w * 0.065);
+        const topY = Math.round(h * (h > w ? 0.16 : 0.10));
+        const titleSize = Math.round(Math.min(w, h) * 0.056);
+        const subSize = Math.round(Math.min(w, h) * 0.026);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = isDark ? '#F2EFE6' : '#353936';
+        ctx.font = `600 ${titleSize}px "Noto Serif TC", Georgia, serif`;
+        ctx.fillText(title, padX, topY + titleSize);
+        const tm = ctx.measureText(title);
+        lastVisibleTexts.push({
+          id: 'diorama_title',
+          text: title,
+          x0: padX,
+          y0: topY,
+          x1: padX + tm.width,
+          y1: topY + titleSize + 8,
+        });
+
+        if (sub) {
+          ctx.fillStyle = isDark ? '#C8C3B8' : '#74685E';
+          ctx.font = `400 ${subSize}px "Noto Sans TC", sans-serif`;
+          ctx.fillText(sub, padX, topY + titleSize + subSize + 14);
+          const sm = ctx.measureText(sub);
+          lastVisibleTexts.push({
+            id: 'diorama_sub',
+            text: sub,
+            x0: padX,
+            y0: topY + titleSize + 10,
+            x1: padX + sm.width,
+            y1: topY + titleSize + subSize + 20,
+          });
+        }
+        ctx.restore();
+      }
+
+      window.setPreset = function (name) {
+        if (name in PaperDiorama3D.DIORAMA_PRESETS) {
+          presetSel.value = name;
+          renderer.setSpec(name);
+          syncMetaAndEvents();
+        }
+      };
+
+      window.renderFrame = function (frame) {
+        curFrame = Math.max(0, Math.min(TOTAL_FRAMES - 1, Math.round(frame)));
+        const t = curFrame / FPS;
+        const info = renderer.renderAtTime(t);
+        drawTitleOverlay(t);
+        scrub.value = String(curFrame);
+        frameLbl.textContent = `F${curFrame} / ${TOTAL_FRAMES}`;
+        return info;
+      };
+
+      window.TEXTS = function (t) {
+        const f = Math.round(t * FPS);
+        window.renderFrame(f);
+        return lastVisibleTexts;
+      };
+
+      presetSel.addEventListener('change', () => {
+        window.setPreset(presetSel.value);
+        window.renderFrame(curFrame);
+      });
+      aspectSel.addEventListener('change', () => {
+        const [aw, ah] = aspectSel.value.split('x').map(Number);
+        canvas.width = aw;
+        canvas.height = ah;
+        syncMetaAndEvents();
+        window.renderFrame(curFrame);
+      });
+      scrub.addEventListener('input', () => {
+        playing = false;
+        playBtn.textContent = '▶ 播放';
+        window.renderFrame(Number(scrub.value));
+      });
+      playBtn.addEventListener('click', () => {
+        playing = !playing;
+        playBtn.textContent = playing ? '⏸ 暫停' : '▶ 播放';
+        if (playing) {
+          const tick = () => {
+            if (!playing) return;
+            window.renderFrame((curFrame + 1) % TOTAL_FRAMES);
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }
+      });
+      wavBtn.addEventListener('click', () => {
+        const res = AcousticSynth.renderEventsToStereo(window.EV, {
+          duration: TOTAL_FRAMES / FPS,
+          includeDefaultScore: true,
+          seed: 7,
+        });
+        const wav = AcousticSynth.encodeWav16Stereo(res.left, res.right, res.sampleRate);
+        const blob = new Blob([wav], { type: 'audio/wav' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${presetSel.value}_soundtrack.wav`;
+        a.click();
+      });
+
+      syncMetaAndEvents();
+      window.renderFrame(curFrame);
+      window.__VIDEO_READY__ = true;
+    })();
+  </script>
+</body>
+</html>

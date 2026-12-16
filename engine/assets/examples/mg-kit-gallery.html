@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Programmatic Video Studio v6.2 — 120 款 MG 動效 × 33 套色票完整離線畫廊</title>
+<style>
+  :root { --bg: #12141a; --panel: #1b1e27; --border: #2c3140; --ink: #f2efe7; --muted: #98a0b0; --accent: #c94735; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--ink); }
+  body.render-only header, body.render-only .controls, body.render-only .tabs, body.render-only .grid-nav { display: none; }
+  body.render-only .stage-wrap { padding: 0; }
+  body.render-only canvas { width: 100vw; height: 100vh; border: none; border-radius: 0; }
+  header { padding: 12px 22px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 17px; display: flex; gap: 10px; align-items: center; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #362022; color: #ff9c8f; font-weight: 700; }
+  .controls { display: flex; gap: 10px; align-items: center; padding: 10px 22px; background: #171a22; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  button, select, input[type="search"] { background: #252a36; color: var(--ink); border: 1px solid #383e4d; padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  input[type="search"] { cursor: text; width: 220px; }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  input[type="range"] { width: 200px; accent-color: var(--accent); }
+  .tabs { display: flex; gap: 6px; padding: 10px 22px 0; flex-wrap: wrap; }
+  .tab { background: #1d212b; border: 1px solid var(--border); color: var(--muted); padding: 5px 11px; border-radius: 999px; font-size: 12px; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .stage-wrap { display: flex; flex-direction: column; align-items: center; padding: 14px 22px 10px; gap: 6px; }
+  .now-playing { font-size: 12px; color: var(--muted); }
+  .now-playing b { color: var(--ink); }
+  canvas { background: #f5f0e4; border-radius: 10px; border: 1px solid #2f3440; max-width: 100%; height: auto; }
+  .grid-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; padding: 10px 22px 32px; }
+  .card-btn { text-align: left; padding: 9px 11px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+  .card-btn:hover { border-color: #555e75; }
+  .card-btn.selected { border-color: var(--accent); background: #2b1d20; }
+  .card-btn b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .card-btn small { color: var(--muted); font-size: 11px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmatic Video Studio v6.2 · MG 動效完整畫廊 <span class="badge" id="totalBadge">120 款零依賴 MG</span></h1>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <span style="font-size:12px;color:var(--muted);">支援 <code>?demo=&lt;id&gt;&amp;palette=&lt;themeId&gt;&amp;render=1&amp;alpha=1</code></span>
+    <a href="./motion-prompt-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #384463;border-radius:6px;">Motion Prompt 264 項畫廊 →</a>
+    <a href="./color-palette-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #384463;border-radius:6px;">檢視 33 套配色畫廊 →</a>
+  </div>
+</header>
+<div class="controls">
+  <button id="btnPlay">暫停</button>
+  <label style="font-size:12px;">Frame <input id="slider" type="range" min="0" max="119" value="48" /> <span id="fLabel">48</span>/119</label>
+  <select id="themeSel" title="切換 33 套 14-Token 色票"></select>
+  <button id="btnCounterAct" title="一鍵切換淺底↔深底反差幕">反差幕</button>
+  <select id="backdropSel" title="疊加動態幕底">
+    <option value="none">幕底：跟隨主題純色</option>
+    <option value="pastel-mesh-flow">幕底：柔彩網格流（淺）</option>
+    <option value="paper-grain">幕底：和紙微粒（淺）</option>
+    <option value="grid-spot-light">幕底：淺格線光斑（淺）</option>
+    <option value="dot-field-wave">幕底：科普點陣波（深）</option>
+    <option value="mesh-flow-dark">幕底：深色網格流（深）</option>
+    <option value="aurora-veil">幕底：極光薄紗（深）</option>
+  </select>
+  <input id="searchBox" type="search" placeholder="搜尋中文名 / ID / 語意..." />
+  <button class="primary" id="btnCopy">複製目前 ID</button>
+</div>
+<div class="stage-wrap">
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div class="now-playing" id="nowPlaying"></div>
+</div>
+<div class="tabs" id="tabs"></div>
+<div class="grid-nav" id="gridNav"></div>
+
+<script src="../lib/color-system.js"></script>
+<script src="../lib/mg-backdrops.js"></script>
+<script src="../lib/mg-stage-kit.js"></script>
+<script src="../lib/mg-diagram-kit.js"></script>
+<script src="../lib/mg-cards-ui-kit.js"></script>
+<script src="../lib/mg-fx-transitions-kit.js"></script>
+<script src="../lib/mg-styles-pack.js"></script>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const W = Number(qs.get('w') || 1280);
+  const H = Number(qs.get('h') || 720);
+  cv.width = W; cv.height = H;
+  if (qs.get('render') === '1' || qs.get('hud') === '0') document.body.classList.add('render-only');
+
+  const LEGACY_THEME_MAP = {
+    zandclass: 'zandclass-editorial-light',
+    dark: 'explainer:turing-purple',
+  };
+  const GROUP_LABELS = {
+    brand: '品牌與和紙美學（12）',
+    look: '8 大電影舞台 Look（8）',
+    mg: '10 套 MG 風格色板（10）',
+    explainer: '科普與編輯系統色（3）',
+  };
+  const themeSelEl = document.getElementById('themeSel');
+  ['brand', 'look', 'mg', 'explainer'].forEach((grp) => {
+    const og = document.createElement('optgroup');
+    og.label = GROUP_LABELS[grp] || grp;
+    window.ColorSystem.listThemes(grp).forEach((t) => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${t.tone === 'dark' ? '🌙' : '☀️'} ${t.name}`;
+      og.appendChild(opt);
+    });
+    themeSelEl.appendChild(og);
+  });
+  function resolveTheme(key) {
+    const mapped = LEGACY_THEME_MAP[key] || key || 'zandclass-editorial-light';
+    return window.ColorSystem.toMGTheme(mapped);
+  }
+
+  // Offscreen canvas for MGStylesPack (all 15 styles)
+  const styleCanvas = document.createElement('canvas');
+  styleCanvas.width = W; styleCanvas.height = H;
+  const styleEngine = new window.MGStylesPack(styleCanvas, { width: W, height: H, title: qs.get('title') || '手作溫度', alphaBg: qs.get('alpha') === '1' });
+
+  // Synthetic webpage canvas for PageCam demo
+  const mockPage = document.createElement('canvas');
+  mockPage.width = 1000; mockPage.height = 1400;
+  const mctx = mockPage.getContext('2d');
+  mctx.fillStyle = '#faf7f0'; mctx.fillRect(0, 0, 1000, 1400);
+  mctx.fillStyle = '#1f2329'; mctx.fillRect(0, 0, 1000, 72);
+  mctx.fillStyle = '#faf7f0'; mctx.font = '700 26px sans-serif'; mctx.fillText('RESEARCH REPORT · 2026 BENCHMARK', 40, 45);
+  for (let i = 0; i < 14; i++) {
+    const yy = 120 + i * 84;
+    mctx.fillStyle = i === 3 ? '#f3e5d8' : '#ece7dc'; mctx.fillRect(40, yy, 920, 58);
+    mctx.fillStyle = i === 3 ? '#b02e22' : '#333a44'; mctx.font = i === 3 ? '700 22px sans-serif' : '500 19px sans-serif';
+    mctx.fillText(i === 3 ? 'KEY FINDING: +312% throughput with zero-dependency MG engine' : `Section ${i + 1}. Deterministic frame-driven visual evidence row`, 60, yy + 36);
+  }
+
+  // Build unified 120-item catalog across all 6 MG libraries
+  const CORE_DEMOS = [
+    { id: 'mg-diagram:axis-rescale-shock', name: '數據衝破座標軸重縮放', group: 'data', src: 'core' },
+    { id: 'mg-diagram:unit-grid-proportion', name: '10x10 單位方格比例矩陣', group: 'data', src: 'core' },
+    { id: 'mg-diagram:schematic-flow', name: '一筆畫線稿示意圖 + Traveller', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-diagram:bezier-source-converge', name: '多源貝茲匯聚合併', group: 'data', src: 'core' },
+    { id: 'mg-diagram:metric-with-sparkline', name: '大指標卡與趨勢線', group: 'data', src: 'core' },
+    { id: 'mg-diagram:step-timeline-vertical', name: '垂直步驟推進軸', group: 'data', src: 'core' },
+    { id: 'mg-diagram:page-evidence-scroll', name: '2.5D 網頁證據巡游 + 放大鏡', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-diagram:editorial-marks', name: '編輯手繪標註五件套', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-diagram:chat-message-flow', name: '對話氣泡流 + 游標演員', group: 'ui-theater', src: 'core' },
+    { id: 'mg-diagram:before-after-slider', name: '前後對比拉桿', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-stage:demote-yield', name: '四態讓位狀態機（Demote）', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-stage:theme-frames', name: '8 式可換皮媒體外框', group: 'stage-evidence', src: 'core' },
+    { id: 'mg-stage:transitions', name: '6 式基礎運動承接轉場', group: 'transition-rhythm', src: 'core' },
+    { id: 'mg-stage:long-take-world', name: '長鏡頭世界畫布', group: 'stage-evidence', src: 'core' },
+  ];
+
+  const STYLE_NAMES = {
+    'flat-vector': '扁平向量幾何彈跳', 'line-art': '一筆畫極簡線條', 'isometric': '等軸 2.5D 幾何生長',
+    'clay-3d-soft': '柔和 3D 黏土光影', 'cel-boil': '逐幀手繪沸騰線 (12fps)', 'collage': '編輯拼貼剪報停格',
+    'liquid-2d': '2D 液滴粘稠融合', 'morph-pure': '一形萬象向量形變', 'bauhaus': '包豪斯幾何構成',
+    'synthwave': '80s Synthwave 霓虹', 'aurora-glass': '彌散漸層玻璃擬態', 'hanazi-9x16': '綜藝多層描邊花字',
+    'paperclip': '粗描邊貼紙人科普', 'pixel': '8-bit 像素冒險 CRT', 'cyber-hud': '賽博戰術 HUD 雷達',
+  };
+
+  const ALL_ITEMS = [
+    ...CORE_DEMOS,
+    ...window.MGBackdrops.CATALOG.map((x) => ({ id: x.id, name: x.name, group: 'backdrop', src: 'backdrop' })),
+    ...window.MGStylesPack.PRESETS.map((p) => ({ id: `mg:${p}`, name: STYLE_NAMES[p] || p, group: 'styles-15', src: 'style' })),
+    ...window.MGCardsUIKit.CATALOG.map((x) => ({ id: x.id, name: x.name, group: x.category, src: 'cards-ui' })),
+    ...window.MGFxTransitionsKit.CATALOG.map((x) => ({
+      id: x.id, name: x.name,
+      group: x.category === 'data-extended' ? 'data' : (x.category === 'transition-adv' || x.category === 'rhythm' ? 'transition-rhythm' : 'fx-camera'),
+      src: 'fx-tr',
+    })),
+  ];
+
+  document.getElementById('totalBadge').textContent = `${ALL_ITEMS.length} 款零依賴 MG`;
+
+  const TAB_DEFS = [
+    { key: 'all', label: '全部' },
+    { key: 'backdrop', label: '動態幕底 (12)' },
+    { key: 'styles-15', label: '15 種 MG 風格' },
+    { key: 'ui-entrance', label: '卡片與 UI 入場 (14)' },
+    { key: 'ui-theater', label: '界面劇劇場 (9)' },
+    { key: 'multi-media', label: '多素材同屏 (9)' },
+    { key: 'fx-camera', label: '高衝擊 3D 運鏡光效 (11)' },
+    { key: 'data', label: '數據與資訊圖 (15)' },
+    { key: 'transition-rhythm', label: '進階轉場與節奏 (19)' },
+    { key: 'stage-evidence', label: '證據標註與舞台 (7)' },
+    { key: 'host-outro', label: '節目包裝與收尾 (9)' },
+  ];
+
+  let activeDemo = qs.get('demo') || ALL_ITEMS[0].id;
+  let activeGroup = 'all';
+  let searchQuery = '';
+  let themeKey = LEGACY_THEME_MAP[qs.get('palette') || qs.get('theme')] || qs.get('palette') || qs.get('theme') || 'zandclass-editorial-light';
+  if (!window.ColorSystem.getTheme(themeKey)) themeKey = 'zandclass-editorial-light';
+  let backdropKey = qs.get('backdrop') || 'none';
+  let curFrame = Number(qs.get('frame') || 48);
+  let playing = qs.get('render') !== '1';
+
+  const tabsEl = document.getElementById('tabs');
+  const navEl = document.getElementById('gridNav');
+
+  function rebuildNav() {
+    navEl.innerHTML = '';
+    const q = searchQuery.trim().toLowerCase();
+    const list = ALL_ITEMS.filter((it) => {
+      if (activeGroup !== 'all' && it.group !== activeGroup) return false;
+      if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    list.forEach((d) => {
+      const btn = document.createElement('button');
+      btn.className = 'card-btn' + (d.id === activeDemo ? ' selected' : '');
+      btn.dataset.id = d.id;
+      btn.innerHTML = `<b>${d.name}</b><small>${d.id}</small>`;
+      btn.onclick = () => {
+        activeDemo = d.id;
+        document.querySelectorAll('.card-btn').forEach((b) => b.classList.toggle('selected', b.dataset.id === activeDemo));
+        renderFrame(curFrame);
+      };
+      navEl.appendChild(btn);
+    });
+  }
+
+  TAB_DEFS.forEach((td) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (td.key === activeGroup ? ' active' : '');
+    b.textContent = td.label;
+    b.onclick = () => {
+      activeGroup = td.key;
+      document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      rebuildNav();
+    };
+    tabsEl.appendChild(b);
+  });
+  rebuildNav();
+
+  function renderCoreDemo(f, t, th) {
+    if (activeDemo === 'mg-diagram:axis-rescale-shock') {
+      MGDiagramKit.DataStoryKit.axisRescaleShock(ctx, { x: W * 0.14, y: H * 0.14, w: W * 0.72, h: H * 0.72 }, { labels: ['2022', '2023', '2024', '2025', '2026'], values: [18, 26, 35, 44, 152], initialMax: 50, finalMax: 170 }, t, th);
+    } else if (activeDemo === 'mg-diagram:unit-grid-proportion') {
+      MGDiagramKit.DataStoryKit.unitGridProportion(ctx, { x: W * 0.28, y: H * 0.14, w: H * 0.72, h: H * 0.72 }, { cols: 10, rows: 10, highlightCount: 27 }, t, th);
+    } else if (activeDemo === 'mg-diagram:schematic-flow') {
+      const n1 = { x: W * 0.1, y: H * 0.42, w: 220, h: 76 }, n2 = { x: W * 0.41, y: H * 0.42, w: 230, h: 76 }, n3 = { x: W * 0.73, y: H * 0.42, w: 220, h: 76 };
+      MGDiagramKit.SchematicKit.drawNode(ctx, n1, '主軸聲音', Math.min(1, t * 3), { stroke: th.ink, accent: th.accent, fill: th.fill, icon: 'doc' });
+      MGDiagramKit.SchematicKit.drawConnector(ctx, n1.x + n1.w, n1.y + 38, n2.x, n2.y + 38, Math.max(0, (t - 0.18) * 3.5), { color: th.ink, accent: th.accent, travellerPhase: t * 2.5 });
+      MGDiagramKit.SchematicKit.drawNode(ctx, n2, '字級對齊引擎', Math.max(0, (t - 0.28) * 3), { stroke: th.ink, accent: th.accent, fill: th.fill, icon: 'cpu', active: t > 0.45 });
+      MGDiagramKit.SchematicKit.drawConnector(ctx, n2.x + n2.w, n2.y + 38, n3.x, n3.y + 38, Math.max(0, (t - 0.48) * 3.5), { color: th.ink, accent: th.accent, travellerPhase: t * 2.5 + 0.5 });
+      MGDiagramKit.SchematicKit.drawNode(ctx, n3, '確定性成片', Math.max(0, (t - 0.58) * 3), { stroke: th.ink, accent: th.accent, fill: th.fill, icon: 'check' });
+    } else if (activeDemo === 'mg-diagram:bezier-source-converge') {
+      MGDiagramKit.DataStoryKit.bezierSourceConverge(ctx, { x: W * 0.08, y: H * 0.14, w: W * 0.84, h: H * 0.72 }, { sources: ['逐字稿', '實證網頁', 'OKLCH色票', '原聲擬音'], target: 'v6 確定性成片' }, t, th);
+    } else if (activeDemo === 'mg-diagram:metric-with-sparkline') {
+      MGDiagramKit.DataStoryKit.metricWithSparkline(ctx, { x: W * 0.25, y: H * 0.18, w: W * 0.5, h: H * 0.64 }, { label: '審片 Token 節省效率', from: 0, to: 75.4, unit: '%', decimals: 1 }, t, th);
+    } else if (activeDemo === 'mg-diagram:step-timeline-vertical') {
+      MGDiagramKit.DataStoryKit.stepTimelineVertical(ctx, { x: W * 0.22, y: H * 0.16, w: W * 0.6, h: H * 0.68 }, { steps: ['01 · 預剪與字級時間錨點對齊', '02 · Prove the Look 與首鏡打樣', '03 · 120 款零依賴 MG 算繪', '04 · 全風格總閘與 7 維評審'] }, t, th);
+    } else if (activeDemo === 'mg-diagram:page-evidence-scroll') {
+      const vp = { x: W * 0.14, y: H * 0.1, w: W * 0.72, h: H * 0.8 };
+      MGDiagramKit.PageCam.drawEvidenceScroll(ctx, vp, mockPage, Math.min(1, t * 1.15), { zoom: 1.0, tilt: 0.15 });
+      MGDiagramKit.PageCam.drawMagnifier(ctx, mockPage, vp, { x: 0.38, y: 0.42 }, Math.max(0, (t - 0.35) * 2.2), { radius: 98, zoom: 1.9, accent: th.accent });
+      MGDiagramKit.PageCam.drawCornerBrackets(ctx, { x: W * 0.2, y: H * 0.34, w: W * 0.6, h: 72 }, Math.max(0, (t - 0.5) * 2.5), { color: th.accent });
+    } else if (activeDemo === 'mg-diagram:editorial-marks') {
+      ctx.fillStyle = th.ink; ctx.font = '700 38px sans-serif';
+      MGDiagramKit.EditorialMarks.highlighterSweep(ctx, { x: 240, y: 175, w: 420, h: 48 }, Math.min(1, t * 2.5), { color: 'rgba(235, 196, 68, 0.48)' });
+      ctx.fillText('核心觀點：確定性優於隨機生成', 240, 212);
+      MGDiagramKit.EditorialMarks.handDrawnEllipse(ctx, 450, 198, 225, 42, Math.max(0, (t - 0.2) * 2.5), { color: th.accent });
+      MGDiagramKit.EditorialMarks.calloutLineLabel(ctx, 675, 198, 860, 150, '實測座標鎖定', Math.max(0, (t - 0.35) * 2.5), { color: th.ink, accent: th.accent });
+      MGDiagramKit.EditorialMarks.strikeAndReplace(ctx, 240, 440, '憑感覺手調動畫', '以字級時間軸驅動每一幀', Math.max(0, (t - 0.4) * 2), { ink: th.ink, accent: th.accent });
+      MGDiagramKit.EditorialMarks.scribbleArrow(ctx, 680, 430, 880, 360, Math.max(0, (t - 0.55) * 2.5), { color: th.accent });
+    } else if (activeDemo === 'mg-diagram:chat-message-flow') {
+      MGDiagramKit.InteractionKit.chatMessageFlow(ctx, { x: W * 0.2, y: H * 0.16, w: W * 0.6, h: H * 0.68 }, [{ role: 'user', text: '把這段口播做成可重現的科普影片' }, { role: 'bot', text: '已對齊字級時間軸，先出首鏡有聲打樣' }, { role: 'user', text: '動態節奏很順，請跑全風格總閘' }], t, th);
+      MGDiagramKit.InteractionKit.cursorActor(ctx, W * (0.28 + 0.42 * t), H * (0.68 - 0.24 * Math.sin(t * Math.PI)), Math.max(0, (t - 0.65) * 3), { accent: th.accent });
+    } else if (activeDemo === 'mg-diagram:before-after-slider') {
+      MGDiagramKit.InteractionKit.beforeAfterSlider(ctx, { x: W * 0.14, y: H * 0.14, w: W * 0.72, h: H * 0.72 },
+        (c, r) => { c.fillStyle = '#2d323b'; c.fillRect(r.x, r.y, r.w, r.h); c.fillStyle = '#cbd5e1'; c.font = '700 32px sans-serif'; c.fillText('BEFORE · 傳統靜態 PPT', r.x + 56, r.y + r.h * 0.5); },
+        (c, r) => { c.fillStyle = '#f3ead8'; c.fillRect(r.x, r.y, r.w, r.h); c.fillStyle = '#b02e22'; c.font = '700 32px sans-serif'; c.fillText('AFTER · v6.1 確定性 MG 舞台', r.x + 56, r.y + r.h * 0.5); }, t, { accent: th.accent });
+    } else if (activeDemo === 'mg-stage:demote-yield') {
+      const s1 = MGStageKit.DemoteMachine.stateAt(f % 120, { enterAt: 4, enterFrames: 18, demoteAt: 52, demoteFrames: 18, demoteDx: -290, demoteDy: -130, demoteScale: 0.68 });
+      const s2 = MGStageKit.DemoteMachine.stateAt(f % 120, { enterAt: 56, enterFrames: 18 });
+      [{ st: s1, title: '第一論點：先建立基準', sub: '新重點進場後自動讓位至側槽' }, { st: s2, title: '第二論點：接棒成主角', sub: '畫面始終只有一個焦點，絕不重疊' }].forEach((b, idx) => {
+        if (b.st.opacity <= 0.01) return;
+        ctx.save(); ctx.globalAlpha = b.st.opacity; ctx.translate(W * 0.5 + b.st.dx, H * 0.5 + b.st.dy); ctx.scale(b.st.scale, b.st.scale);
+        ctx.fillStyle = idx === 1 ? th.accent : th.cardBg; ctx.strokeStyle = th.ink; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-240, -80, 480, 160, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = idx === 1 ? '#fff' : th.ink; ctx.font = '700 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.title, 0, -8);
+        ctx.font = '400 16px sans-serif'; ctx.fillText(b.sub, 0, 30); ctx.restore();
+      });
+    } else if (activeDemo === 'mg-stage:theme-frames') {
+      const kinds = MGStageKit.ThemeFrame.KINDS, cw = 260, ch = 190, gx = 34, gy = 34;
+      const sx = (W - (cw * 4 + gx * 3)) * 0.5, sy = (H - (ch * 2 + gy)) * 0.5;
+      kinds.forEach((k, i) => {
+        MGStageKit.ThemeFrame.draw(ctx, { x: sx + (i % 4) * (cw + gx), y: sy + Math.floor(i / 4) * (ch + gy), w: cw, h: ch }, k, {
+          ink: th.ink, paper: th.cardBg, accent: th.accent, label: k,
+          drawMedia: (mc, inner) => { mc.fillStyle = i % 2 ? '#293548' : '#3a2d28'; mc.fillRect(inner.x, inner.y, inner.w, inner.h); mc.fillStyle = '#f5f0e4'; mc.font = '600 14px monospace'; mc.fillText(k, inner.x + 12, inner.y + inner.h * 0.55); },
+        });
+      });
+    } else if (activeDemo === 'mg-stage:transitions') {
+      const kinds = MGStageKit.StageTransition.KINDS;
+      const kind = kinds[Math.floor((f % 120) / 20) % kinds.length];
+      MGStageKit.StageTransition.render(ctx, W, H, (f % 20) / 19, kind, {
+        accent: th.accent, bg: th.bg,
+        drawFrom: (c) => { c.fillStyle = th.bg; c.fillRect(0, 0, W, H); c.fillStyle = th.ink; c.font = '700 44px sans-serif'; c.fillText(`SCENE A · ${kind}`, 280, 360); },
+        drawTo: (c) => { c.fillStyle = '#1b202b'; c.fillRect(0, 0, W, H); c.fillStyle = '#f5f0e4'; c.font = '700 44px sans-serif'; c.fillText(`SCENE B · ${kind}`, 280, 360); },
+      });
+    } else if (activeDemo === 'mg-stage:long-take-world') {
+      const world = new MGStageKit.LongTakeWorld({ waypoints: [{ frame: 0, x: 600, y: 420, zoom: 1.0 }, { frame: 55, x: 1650, y: 780, zoom: 1.08 }, { frame: 119, x: 2680, y: 520, zoom: 0.96 }] });
+      world.begin(ctx, W, H, f % 120);
+      const pts = [{ x: 600, y: 420, t: '站點 01：起點假設' }, { x: 1650, y: 780, t: '站點 02：因果轉折' }, { x: 2680, y: 520, t: '站點 03：系統落地' }];
+      ctx.strokeStyle = th.accent; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.stroke();
+      pts.forEach((pt, i) => { MGStageKit.HeroHighlight.drawGlow(ctx, pt.x, pt.y, 160, th.accent, 0.22); MGDiagramKit.SchematicKit.drawNode(ctx, { x: pt.x - 170, y: pt.y - 45, w: 340, h: 90 }, pt.t, 1, { stroke: th.ink, accent: th.accent, fill: th.fill, active: i === 1 }); });
+      world.end(ctx);
+    }
+  }
+
+  function renderFrame(frame) {
+    const f = Math.max(0, Math.round(frame));
+    const t = (f % 120) / 119;
+    const th = resolveTheme(themeKey);
+    const alphaMode = qs.get('alpha') === '1';
+    const item = ALL_ITEMS.find((x) => x.id === activeDemo) || ALL_ITEMS[0];
+
+    ctx.clearRect(0, 0, W, H);
+    if (!alphaMode) {
+      if (item.src === 'backdrop') {
+        window.MGBackdrops.render(ctx, W, H, f, item.id, { accent: th.accent });
+      } else if (backdropKey !== 'none' && item.src !== 'style') {
+        window.MGBackdrops.render(ctx, W, H, f, backdropKey, { accent: th.accent });
+      } else if (item.src !== 'style') {
+        if (Array.isArray(th.bgGradient) && th.bgGradient.length === 3) {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, th.bgGradient[0]);
+          grad.addColorStop(0.52, th.bgGradient[1]);
+          grad.addColorStop(1, th.bgGradient[2]);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+          const rg = ctx.createRadialGradient(W * 0.5, H * 0.1, 20, W * 0.5, H * 0.1, W * 0.65);
+          rg.addColorStop(0, window.ColorSystem.alpha(th.light || th.accent, th.dark ? 0.18 : 0.35));
+          rg.addColorStop(1, window.ColorSystem.alpha(th.light || th.accent, 0));
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, W, H);
+        } else {
+          ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+        }
+      }
+    }
+
+    if (item.src === 'backdrop') {
+      // Subtle label preview on top of backdrop
+      const darkBd = item.name.includes('深底');
+      ctx.fillStyle = darkBd ? 'rgba(255,255,255,0.86)' : 'rgba(28,30,36,0.82)';
+      ctx.font = '800 42px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(item.name, W * 0.5, H * 0.5);
+      ctx.font = '500 18px monospace'; ctx.fillText(`${item.id} · 確定性零隨機動態幕底`, W * 0.5, H * 0.5 + 42);
+      ctx.textAlign = 'left';
+    } else if (item.src === 'style') {
+      styleEngine.alphaBg = alphaMode;
+      styleEngine.setMode(item.id.replace(/^mg:/, ''));
+      styleEngine.renderFrame(f, 120, 30);
+      ctx.drawImage(styleCanvas, 0, 0);
+    } else if (item.src === 'cards-ui') {
+      window.MGCardsUIKit.render(ctx, W, H, f, 120, item.id, th);
+    } else if (item.src === 'fx-tr') {
+      window.MGFxTransitionsKit.render(ctx, W, H, f, 120, item.id, th);
+    } else {
+      const cam = MGStageKit.CameraRig.eval(f % 120, { durationFrames: 120, holdTailFrames: 30, mode: 'push-in', fromScale: 1.0, toScale: 1.03 });
+      ctx.save(); MGStageKit.CameraRig.apply(ctx, W, H, cam);
+      renderCoreDemo(f, t, th);
+      ctx.restore();
+    }
+
+    document.getElementById('nowPlaying').innerHTML = `目前預覽：<b>${item.name}</b> · <code>${item.id}</code> ｜ 色票：<code>${th.id}</code>（${th.dark ? '深底' : '淺底'} · 反差幕 <code>${th.counterAct}</code>）`;
+  }
+
+  window.renderFrame = renderFrame;
+  window.__VIDEO_READY__ = true;
+
+  const slider = document.getElementById('slider');
+  const fLabel = document.getElementById('fLabel');
+  const btnPlay = document.getElementById('btnPlay');
+  themeSelEl.value = themeKey;
+  themeSelEl.onchange = (e) => { themeKey = e.target.value; renderFrame(curFrame); };
+  document.getElementById('btnCounterAct').onclick = () => {
+    const ctr = window.ColorSystem.getCounterActTheme(themeKey);
+    if (ctr) { themeKey = ctr.id; themeSelEl.value = themeKey; renderFrame(curFrame); }
+  };
+  document.getElementById('backdropSel').value = backdropKey;
+  document.getElementById('backdropSel').onchange = (e) => { backdropKey = e.target.value; renderFrame(curFrame); };
+  document.getElementById('searchBox').oninput = (e) => { searchQuery = e.target.value; rebuildNav(); };
+  slider.oninput = (e) => { playing = false; btnPlay.textContent = '播放'; curFrame = Number(e.target.value); fLabel.textContent = curFrame; renderFrame(curFrame); };
+  btnPlay.onclick = () => { playing = !playing; btnPlay.textContent = playing ? '暫停' : '播放'; };
+  document.getElementById('btnCopy').onclick = () => { navigator.clipboard?.writeText(activeDemo); };
+
+  renderFrame(curFrame);
+  if (qs.get('render') !== '1') {
+    setInterval(() => {
+      if (!playing) return;
+      curFrame = (curFrame + 1) % 120;
+      slider.value = curFrame; fLabel.textContent = curFrame;
+      renderFrame(curFrame);
+    }, 33);
+  }
+})();
+</script>
+</body>
+</html>

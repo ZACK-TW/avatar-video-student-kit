@@ -1,0 +1,30 @@
+{
+  "size": [768, 432],
+  "fps": 24,
+  "captions": false,
+  "colors": {"canvas":"#121212","ink":"#F3F1ED","accent":"#A9A7A2"},
+  "shots": [
+    {"kind":"ZS_001","cues":[1,1],"plate":"fiber","layout":"emblem","title":"墨間","typeIn":"early"},
+    {"kind":"ZS_001","cues":[2,2],"plate":"fiber","layout":"title","title":"潮來以前","kicker":"觀察手記","join":"wash"},
+    {"kind":"ZS_001","cues":[3,3],"plate":"fiber","layout":"title","title":"沿岸採集","kicker":"第一輯","join":"wash"},
+    {"kind":"ZS_001","cues":[4,4],"plate":"cluster","layout":"matrix","cols":2,"rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"],["插畫","禾野"],["剪輯","映山"],["校訂","晴川"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[5,5],"plate":"low-fiber","layout":"matrix","cols":3,"rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[6,6],"plate":"vertical-pool","layout":"pairs","title":"工作名錄","rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"],["插畫","禾野"],["剪輯","映山"],["校訂","晴川"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[7,7],"plate":"top-splash","layout":"matrix","cols":2,"rows":[["文字","青石"],["攝影","沐光"],["插畫","禾野"],["剪輯","映山"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[8,8],"plate":"right-flow","layout":"matrix","title":"記錄者","cols":1,"rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"]],"join":"overlap"},
+    {"kind":"ZS_001","cues":[9,9],"plate":"low-plume","layout":"matrix","cols":1,"rows":[["攝影","沐光"],["插畫","禾野"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[10,10],"plate":"fold","layout":"matrix","cols":1,"rows":[["卷一","鹽與風"],["卷二","島與潮"]],"join":"wash"},
+    {"kind":"ZS_001","cues":[11,11],"plate":"drips","layout":"matrix","title":"共同編製","cols":2,"rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"],["插畫","禾野"],["剪輯","映山"],["校訂","晴川"]],"join":"overlap"},
+    {"kind":"ZS_001","cues":[12,12],"plate":"left-bank","layout":"columns","title":"田野筆記","rows":[["文字","採集","整理","製圖"],["江岸","海岬","曉嶼","水原"],["田野","石階","坡地","丘陵"],["晨光","薄霧","風向","潮汐"]],"join":"overlap","typeIn":"early"},
+    {"kind":"ZS_001","cues":[13,13],"plate":"cloud","layout":"columns","title":"採集索引","rows":[["採集","整理","製圖"],["海岬","曉嶼","水原"],["石階","坡地","丘陵"],["薄霧","風向","潮汐"]],"join":"wash","typeIn":"early"},
+    {"kind":"ZS_001","cues":[14,14],"plate":"fiber","layout":"title","title":"紙上餘波","kicker":"卷末","join":"wash","end":"text-out"},
+    {"kind":"ZS_001","cues":[15,15],"plate":"cloud","layout":"title","ground":"clean","title":"暗流","typeIn":"fade"},
+    {"kind":"ZS_001","cues":[16,16],"plate":"white-well","layout":"title","ground":"clean","title":"石岸與潮汐","lines":["石岸","與","潮汐"],"kicker":"共同記錄","join":"dip","typeIn":"fade"},
+    {"kind":"ZS_001","cues":[17,17],"plate":"black-veil","layout":"title","ground":"clean","title":"沿岸的人","kicker":"口述","join":"dip","typeIn":"fade"},
+    {"kind":"ZS_001","cues":[18,18],"plate":"white-left","layout":"title","ground":"clean","title":"白晝的海","kicker":"觀察","join":"dip","typeIn":"fade"},
+    {"kind":"ZS_001","cues":[19,19],"plate":"macro","layout":"title","ground":"clean","title":"檔案目錄","join":"dip","end":"black-out"},
+    {"kind":"ZS_001","cues":[20,20],"plate":"black","layout":"pairs","title":"索引","rows":[["策劃","岸一"],["文字","青石"],["攝影","沐光"],["插畫","禾野"],["剪輯","映山"],["校訂","晴川"]],"join":"cut","typeIn":"fade"},
+    {"kind":"ZS_001","cues":[21,21],"plate":"black","layout":"table","title":"觀測摘要｜示例","headers":["測站","水深（米）","水溫（°C）"],"rows":[["北岸","3.2","21.4"],["南岸","4.6","22.1"],["河口","2.8","20.7"]],"join":"dip"},
+    {"kind":"ZS_001","cues":[22,22],"plate":"black","layout":"bars","title":"各站樣本數｜示例","labels":["北岸","南岸","河口"],"values":[18,26,12],"unit":" 件","join":"dip"}
+  ]
+}

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Programmatic Video Studio v6.6 — 12 關節階層式身體骨骼 × Live2D / 2.5D 角色工作台</title>
+<style>
+  :root { --bg: #0f1218; --panel: #171b25; --panel2: #202636; --border: #2c3345; --ink: #f3f1ea; --muted: #98a2b6; --accent: #5b8cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  body.render-only header, body.render-only .controls, body.render-only .side-panel, body.render-only .status-line { display: none; }
+  body.render-only .workspace { display: block; padding: 0; }
+  body.render-only .stage-col { padding: 0; }
+  body.render-only canvas { width: 100vw; height: 100vh; max-height: 100vh; border: none; border-radius: 0; background: transparent; }
+  header {
+    padding: 13px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: rgba(91,140,255,0.2); color: #9dbaff; font-weight: 700; }
+  .controls {
+    display: flex; gap: 9px; align-items: center; flex-wrap: wrap;
+    padding: 10px 22px; background: #141822; border-bottom: 1px solid var(--border);
+  }
+  button, select, label.file-btn {
+    background: var(--panel2); color: var(--ink); border: 1px solid #363f56;
+    padding: 6px 11px; border-radius: 7px; font-size: 12px; cursor: pointer;
+  }
+  button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  label.file-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(91,140,255,0.2); border-color: rgba(91,140,255,0.45); color: #cde0ff; font-weight: 600; }
+  label.file-btn input { display: none; }
+  .workspace { display: grid; grid-template-columns: 1fr 330px; gap: 16px; padding: 16px 22px 28px; align-items: start; }
+  @media (max-width: 1024px) { .workspace { grid-template-columns: 1fr; } }
+  .stage-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  canvas {
+    border-radius: 10px; border: 1px solid #2e3547; max-width: 100%; max-height: 76vh; width: auto; height: auto;
+    background: repeating-conic-gradient(#1b202c 0% 25%, #151923 0% 50%) 50% / 20px 20px;
+  }
+  .status-line { font-size: 12px; color: var(--muted); text-align: center; }
+  .status-line code { color: #c7d6ff; }
+  .side-panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .side-panel h2 { margin: 0; font-size: 13px; color: #c7d4ef; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .param-row { display: grid; grid-template-columns: 92px 1fr 38px; gap: 6px; align-items: center; font-size: 11px; }
+  .param-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .param-row span { font-family: monospace; color: var(--muted); text-align: right; }
+  .layer-list { max-height: 125px; overflow: auto; font-size: 11px; font-family: monospace; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmatic Video Studio v6.7 · 零依賴確定性 Live2D / 2.5D 角色工作台 <span class="badge" id="avatarCountBadge">12 關節骨骼 × 20 款講解與條列動作</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a href="./presenter-studio.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #36456b;border-radius:6px;">人物合成工作台</a>
+    <a href="./mg-kit-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #36456b;border-radius:6px;">120 款 MG 畫廊</a>
+  </div>
+</header>
+
+<div class="controls">
+  <button id="btnPlay">暫停</button>
+  <label style="font-size:12px;">Frame <input id="slider" type="range" min="0" max="179" value="54" style="width:165px;accent-color:var(--accent);" /> <span id="fLabel">54</span>/<span id="fTotal">179</span></label>
+  <select id="avatarSel" title="切換預設角色（支援 file:// 免開伺服器）"></select>
+  <select id="modeSel" title="舞台合成模式">
+    <option value="standalone">單獨角色舞台（可搭配 ?alpha=1 匯出透明片）</option>
+    <option value="pip-circle">圓形講者浮框（疊於 MG 數據圖表上）</option>
+    <option value="split-left">36/64 左右分屏（左 2.5D 角色＋右 MG 圖解）</option>
+    <option value="cutout-sandwich">2.5D 去背夾心層（大標題 → 角色 → 前景指標卡）</option>
+  </select>
+  <select id="themeSel" title="切換 33 套色票"></select>
+  <label style="font-size:12px;"><input type="checkbox" id="chkAlpha" /> 透明底</label>
+  <label style="font-size:12px;" title="顯示即時 12 關節階層式身體骨骼（Hip→Spine→Chest→Neck→Head＋雙肩雙肘）"><input type="checkbox" id="chkAnchors" /> 顯示骨骼</label>
+  <label class="file-btn">載入 avatar_track.json<input id="trackInput" type="file" accept=".json,application/json" /></label>
+</div>
+
+<div class="workspace">
+  <div class="stage-col">
+    <canvas id="cv" width="1280" height="720"></canvas>
+    <div class="status-line" id="statusLine"></div>
+  </div>
+
+  <aside class="side-panel">
+    <h2>VTuber 講解動作預設（20 款 Action）</h2>
+    <div class="btn-grid-4" id="actionGrid"></div>
+
+    <h2>表情預設（Expression）</h2>
+    <div class="btn-grid-3" id="exprGrid"></div>
+
+    <h2>12 關節骨骼與五官微調 <button id="btnAutoDrive" style="float:right;padding:2px 7px;font-size:11px;">自動驅動</button></h2>
+    <div id="paramSliders"></div>
+
+    <h2>已載入語意圖層（解剖 Z 序）</h2>
+    <div class="layer-list" id="layerList"></div>
+  </aside>
+</div>
+
+<script src="../lib/color-system.js"></script>
+<script src="../lib/mg-backdrops.js"></script>
+<script src="../lib/mg-stage-kit.js"></script>
+<script src="../lib/mg-diagram-kit.js"></script>
+<script src="../lib/presenter-layer.js"></script>
+<script src="../lib/avatar-25d-rig.js"></script>
+<script src="../avatars/registry.js"></script>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const W = Number(qs.get('w') || 1280);
+  const H = Number(qs.get('h') || 720);
+  cv.width = W; cv.height = H;
+  if (qs.get('render') === '1' || qs.get('hud') === '0') document.body.classList.add('render-only');
+
+  const catalog = Array.isArray(window.AVATAR_CATALOG) ? window.AVATAR_CATALOG : [];
+  const avatarSel = document.getElementById('avatarSel');
+  catalog.forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = `🎭 ${c.name}`;
+    avatarSel.appendChild(opt);
+  });
+  const demoOpt = document.createElement('option');
+  demoOpt.value = 'demo';
+  demoOpt.textContent = '✨ 內建 16 層向量示意角色';
+  avatarSel.appendChild(demoOpt);
+  document.getElementById('avatarCountBadge').textContent = `${catalog.length} 位實裝角色 · 12 關節 FK 骨骼 · 20 款講解與條列動作`;
+
+  const themeSel = document.getElementById('themeSel');
+  window.ColorSystem.CURATED_THEMES.forEach((t) => {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = `${t.tone === 'dark' ? '🌙' : '☀️'} ${t.name}`;
+    themeSel.appendChild(opt);
+  });
+
+  const defaultAvatarId = catalog.length > 0 ? catalog[0].id : 'demo';
+  let avatarId = qs.get('avatar') || defaultAvatarId;
+  let modeKey = qs.get('mode') || 'standalone';
+  let themeKey = qs.get('palette') || 'zandclass-editorial-light';
+  if (!window.ColorSystem.getTheme(themeKey)) themeKey = 'zandclass-editorial-light';
+  let alphaMode = qs.get('alpha') === '1';
+  let showAnchors = qs.get('anchors') === '1';
+  let expression = qs.get('expression') || 'neutral';
+  let action = qs.get('action') || 'idle';
+  let manualMode = false;
+  let manualParams = { ...window.Avatar25DRig.DEFAULT_PARAMS };
+  let chestPhysicsVal = qs.has('chestPhysics') ? Number(qs.get('chestPhysics')) : null;
+  const qsChestY = qs.has('chestY') ? Number(qs.get('chestY')) : null;
+  let curFrame = Number(qs.get('frame') || 54);
+  let totalFrames = 180;
+  let playing = qs.get('render') !== '1';
+  let loadedTrack = null;
+  let activeRig = null;
+
+  const avatarCanvas = document.createElement('canvas');
+  avatarCanvas.width = 1024; avatarCanvas.height = 1024;
+  const actx = avatarCanvas.getContext('2d');
+
+  function syncAvatarCanvasSize(rig) {
+    avatarCanvas.width = rig.width;
+    avatarCanvas.height = rig.height;
+  }
+
+  function renderLayerList() {
+    const box = document.getElementById('layerList');
+    if (!activeRig) return;
+    box.innerHTML = activeRig.layers.map((l) => `<div>#${String(l.order).padStart(2, '0')} ${l.role}:${l.side} (z=${l.z})</div>`).join('');
+  }
+
+  async function selectAvatar(id) {
+    avatarId = id;
+    avatarSel.value = id;
+    if (id === 'demo') {
+      const th = window.ColorSystem.toMGTheme(themeKey);
+      activeRig = window.Avatar25DRig.createDemoRig(th);
+    } else {
+      activeRig = await window.Avatar25DRig.loadPreset(id, '../avatars');
+    }
+    syncAvatarCanvasSize(activeRig);
+    // Auto-set ChestPhys per character: male normal (0.22), female max (1.00)!
+    if (!qs.has('chestPhysics')) {
+      chestPhysicsVal = window.Avatar25DRig.getDefaultChestPhysics(activeRig);
+      if (sliderRefs.chestPhysics) {
+        sliderRefs.chestPhysics.inp.value = chestPhysicsVal;
+        sliderRefs.chestPhysics.sp.textContent = chestPhysicsVal.toFixed(2);
+      }
+    }
+    renderLayerList();
+    renderFrame(curFrame);
+  }
+
+  const ACTION_LABELS = {
+    idle: '待機', greet: '打招呼', 'present-right': '指右圖', 'present-left': '指左圖',
+    emphasize: '強調', compare: '左右權衡', nod: '點頭認同', bow: '禮貌致謝',
+    'thumbs-up': '比讚肯定', warning: '舉掌警告', 'cross-arms': '雙手抱胸', think: '托腮思考',
+    shock: '驚訝', cheer: '握拳開心', endure: '握拳忍耐',
+    'count-1': '條列 1', 'count-2': '條列 2', 'count-3': '條列 3', 'count-4': '條列 4', 'count-5': '條列 5',
+  };
+  const actionGrid = document.getElementById('actionGrid');
+  window.Avatar25DRig.ACTIONS.forEach((ac) => {
+    const b = document.createElement('button');
+    b.textContent = ACTION_LABELS[ac] || ac;
+    b.className = ac === action ? 'active' : '';
+    b.onclick = () => {
+      action = ac;
+      manualMode = false;
+      actionGrid.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      renderFrame(curFrame);
+    };
+    actionGrid.appendChild(b);
+  });
+
+  const EXPR_LABELS = { neutral: '中性', happy: '微笑', surprised: '驚訝', serious: '嚴肅', wink: '眨眼', thinking: '思考' };
+  const exprGrid = document.getElementById('exprGrid');
+  window.Avatar25DRig.EXPRESSIONS.forEach((ex) => {
+    const b = document.createElement('button');
+    b.textContent = EXPR_LABELS[ex] || ex;
+    b.className = ex === expression ? 'active' : '';
+    b.onclick = () => {
+      expression = ex;
+      exprGrid.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      renderFrame(curFrame);
+    };
+    exprGrid.appendChild(b);
+  });
+
+  const SLIDER_DEFS = [
+    ['chestY', '胸位置上下 ChestY', -1, 1],
+    ['chestPhysics', '胸搖強度 ChestPhys', 0, 1],
+    ['spineRoll', '軀幹傾角 Spine', -0.16, 0.16],
+    ['headYaw', '頭左右 Yaw', -1, 1],
+    ['headPitch', '頭俯仰 Pitch', -1, 1],
+    ['headRoll', '頭歪斜 Roll', -1, 1],
+    ['mouthOpen', '口開合 Open', 0, 1],
+    ['eyeBlinkL', '左眨眼 BlinkL', 0, 1],
+    ['eyeBlinkR', '右眨眼 BlinkR', 0, 1],
+    ['armUpperR', '右肩微調 ArmR', -0.20, 0.20],
+  ];
+  const sliderRefs = {};
+  const sliderBox = document.getElementById('paramSliders');
+  SLIDER_DEFS.forEach(([key, label, lo, hi]) => {
+    const row = document.createElement('div');
+    row.className = 'param-row';
+    row.innerHTML = `<div>${label}</div><input type="range" min="${lo}" max="${hi}" step="0.02" value="0" /><span>0.00</span>`;
+    const inp = row.querySelector('input');
+    const sp = row.querySelector('span');
+    inp.oninput = () => {
+      if (key === 'chestPhysics') {
+        chestPhysicsVal = Number(inp.value);
+        sp.textContent = chestPhysicsVal.toFixed(2);
+      } else {
+        manualMode = true;
+        manualParams[key] = Number(inp.value);
+        sp.textContent = Number(inp.value).toFixed(2);
+      }
+      renderFrame(curFrame);
+    };
+    sliderRefs[key] = { inp, sp };
+    sliderBox.appendChild(row);
+  });
+
+  function renderFrame(frame) {
+    if (!activeRig) return;
+    const f = Math.max(0, Math.round(frame));
+    const th = window.ColorSystem.toMGTheme(themeKey);
+    const effChestPhys = chestPhysicsVal ?? window.Avatar25DRig.getDefaultChestPhysics(activeRig);
+
+    const params = manualMode
+      ? { ...manualParams, chestPhysics: effChestPhys, expression, action }
+      : window.Avatar25DRig.sampleTrack(loadedTrack, f, { expression, action, chestPhysics: effChestPhys });
+    if (qsChestY !== null) params.chestY = qsChestY;
+
+    if (!manualMode && qs.get('render') !== '1') {
+      for (const [key] of SLIDER_DEFS) {
+        const v = key === 'chestPhysics' ? effChestPhys : Number(params[key] || 0);
+        sliderRefs[key].inp.value = v;
+        sliderRefs[key].sp.textContent = v.toFixed(2);
+      }
+    }
+
+    // 1. Render 2.5D avatar onto transparent offscreen canvas
+    actx.clearRect(0, 0, avatarCanvas.width, avatarCanvas.height);
+    window.Avatar25DRig.render(actx, activeRig, params, { debugAnchors: showAnchors, accentColor: th.accent });
+
+    // 2. Composite onto main stage
+    ctx.clearRect(0, 0, W, H);
+    if (!alphaMode) {
+      window.MGBackdrops.render(ctx, W, H, f, th.defaultBackdrop || (th.dark ? 'mesh-flow-dark' : 'pastel-mesh-flow'), { accent: th.accent });
+    }
+
+    const t = (f % 120) / 119;
+    const safe = window.PresenterLayer.getSafeMargins(W, H);
+    const headFocusY = activeRig.sourceType === 'psd' ? 0.145 : 0.28;
+
+    if (modeKey === 'standalone') {
+      const avH = H * 1.00;
+      const avW = avH * (avatarCanvas.width / avatarCanvas.height);
+      ctx.drawImage(avatarCanvas, (W - avW) * 0.5, H - avH, avW, avH);
+    } else if (modeKey === 'pip-circle') {
+      window.MGDiagramKit.DataStoryKit.axisRescaleShock(ctx, {
+        x: safe.left + 20, y: safe.top + 20, w: W * 0.72, h: H - safe.top - safe.bottom - 30,
+      }, { labels: ['2022', '2023', '2024', '2025', '2026'], values: [18, 26, 35, 44, 152], initialMax: 50, finalMax: 170 }, t, th);
+      window.PresenterLayer.draw(ctx, W, H, f, avatarCanvas, {
+        mode: 'pip-circle', anchor: 'br', focusY: headFocusY, zoom: activeRig.sourceType === 'psd' ? 2.15 : 1.0,
+        nameTag: activeRig.id, rms: params.mouthOpen,
+      }, th);
+    } else if (modeKey === 'split-left') {
+      window.MGDiagramKit.DataStoryKit.metricWithSparkline(ctx, {
+        x: W * 0.42, y: safe.top + 36, w: W * 0.52, h: H - safe.top - safe.bottom - 72,
+      }, { label: '2.5D 虛擬主播離線確定性算繪', from: 0, to: 100.0, unit: '%', decimals: 1 }, t, th);
+      window.PresenterLayer.draw(ctx, W, H, f, avatarCanvas, {
+        mode: 'split-left', focusY: headFocusY, zoom: activeRig.sourceType === 'psd' ? 1.18 : 1.0,
+        nameTag: activeRig.id, rms: params.mouthOpen,
+      }, th);
+    } else if (modeKey === 'cutout-sandwich') {
+      ctx.save();
+      ctx.fillStyle = window.ColorSystem.alpha(th.ink, th.dark ? 0.16 : 0.12);
+      ctx.font = '900 184px "Noto Sans TC", sans-serif';
+      ctx.fillText('STUDIO', safe.left, H * 0.45);
+      ctx.fillStyle = th.ink;
+      ctx.font = '800 50px "Noto Sans TC", sans-serif';
+      ctx.fillText('See-through 2.5D 主播實裝', safe.left, safe.top + 80);
+      ctx.restore();
+      window.PresenterLayer.draw(ctx, W, H, f, avatarCanvas, {
+        mode: 'cutout-sandwich', align: 'right', focusY: 0.10, zoom: activeRig.sourceType === 'psd' ? 1.06 : 1.0,
+      }, th);
+      window.MGDiagramKit.DataStoryKit.metricWithSparkline(ctx, {
+        x: safe.left, y: H * 0.44, w: W * 0.44, h: H * 0.38,
+      }, { label: '四位內建預設角色語意層數', from: 0, to: activeRig.layerCount, unit: '層', decimals: 0 }, t, th);
+    }
+
+    const diffTag = (activeRig.hasRealEyeClose ? '原畫閉眼✓ ' : '') + (activeRig.hasRealMouthOpen ? '原畫張口✓' : '');
+    const posesTag = (activeRig.poses && activeRig.poses.length) ? ` · ${activeRig.poses.length} 組原畫差分動作✓` : '';
+    const jointsTag = activeRig.skeleton ? `${Object.keys(activeRig.skeleton).length} 關節骨骼` : '預設骨骼';
+    document.getElementById('statusLine').innerHTML =
+      `角色：<b>${activeRig.name || activeRig.id}</b>（${activeRig.layerCount} 層 · ${jointsTag} · ${diffTag || '程序差分'}${posesTag}）｜ 動作：<code>${action}</code> ｜ <code>chestPhys=${effChestPhys.toFixed(2)}</code> <code>chestY=${Number(params.chestY || 0).toFixed(2)}</code>`;
+  }
+
+  window.renderFrame = renderFrame;
+
+  const slider = document.getElementById('slider');
+  const fLabel = document.getElementById('fLabel');
+  const btnPlay = document.getElementById('btnPlay');
+  document.getElementById('modeSel').value = modeKey;
+  themeSel.value = themeKey;
+  document.getElementById('chkAlpha').checked = alphaMode;
+  document.getElementById('chkAnchors').checked = showAnchors;
+
+  avatarSel.onchange = (e) => { selectAvatar(e.target.value); };
+  document.getElementById('modeSel').onchange = (e) => { modeKey = e.target.value; renderFrame(curFrame); };
+  themeSel.onchange = (e) => { themeKey = e.target.value; if (avatarId === 'demo') selectAvatar('demo'); else renderFrame(curFrame); };
+  document.getElementById('chkAlpha').onchange = (e) => { alphaMode = e.target.checked; renderFrame(curFrame); };
+  document.getElementById('chkAnchors').onchange = (e) => { showAnchors = e.target.checked; renderFrame(curFrame); };
+  document.getElementById('btnAutoDrive').onclick = () => { manualMode = false; renderFrame(curFrame); };
+  slider.oninput = (e) => { playing = false; btnPlay.textContent = '播放'; curFrame = Number(e.target.value); fLabel.textContent = curFrame; renderFrame(curFrame); };
+  btnPlay.onclick = () => { playing = !playing; btnPlay.textContent = playing ? '暫停' : '播放'; };
+
+  document.getElementById('trackInput').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    file.text().then((txt) => {
+      loadedTrack = JSON.parse(txt.replace(/^\uFEFF/, ''));
+      manualMode = false;
+      totalFrames = Math.max(1, loadedTrack.frameCount || (loadedTrack.frames && loadedTrack.frames.length) || 180);
+      slider.max = String(totalFrames - 1);
+      document.getElementById('fTotal').textContent = String(totalFrames - 1);
+      curFrame = 0; slider.value = '0'; fLabel.textContent = '0';
+      renderFrame(0);
+    });
+  };
+
+  async function init() {
+    const rigUrl = qs.get('rig');
+    const trackUrl = qs.get('track');
+    if (rigUrl) {
+      activeRig = await window.Avatar25DRig.loadRigFromUrl(rigUrl);
+      avatarCanvas.width = activeRig.width;
+      avatarCanvas.height = activeRig.height;
+      renderLayerList();
+    } else {
+      await selectAvatar(avatarId);
+    }
+    if (trackUrl) {
+      const resp = await fetch(trackUrl);
+      if (resp.ok) {
+        loadedTrack = await resp.json();
+        totalFrames = Math.max(1, loadedTrack.frameCount || 180);
+        slider.max = String(totalFrames - 1);
+        document.getElementById('fTotal').textContent = String(totalFrames - 1);
+      }
+    }
+    renderFrame(curFrame);
+    window.__VIDEO_READY__ = true;
+
+    if (qs.get('render') !== '1') {
+      setInterval(() => {
+        if (!playing) return;
+        curFrame = (curFrame + 1) % totalFrames;
+        slider.value = String(curFrame); fLabel.textContent = String(curFrame);
+        renderFrame(curFrame);
+      }, 33);
+    }
+  }
+
+  init().catch((err) => {
+    console.error(err);
+    window.__VIDEO_READY__ = true;
+  });
+})();
+</script>
+</body>
+</html>

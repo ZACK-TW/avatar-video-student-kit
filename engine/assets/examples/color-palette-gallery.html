@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Programmatic Video Studio v6.2 — 33 套電影與 MG 美術配色畫廊</title>
+<style>
+  :root {
+    --ui-bg: #101218;
+    --ui-panel: #171a23;
+    --ui-panel2: #1f2431;
+    --ui-border: #2c3242;
+    --ui-ink: #f3f1ea;
+    --ui-muted: #9aa3b5;
+    --ui-accent: #5b8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; background: var(--ui-bg); color: var(--ui-ink); }
+  header {
+    padding: 16px 24px; background: var(--ui-panel); border-bottom: 1px solid var(--ui-border);
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(91,140,255,0.18); color: #9dbaff; font-weight: 700; }
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 12px 24px; background: #141720; border-bottom: 1px solid var(--ui-border);
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, select, input[type="search"], input[type="text"] {
+    background: var(--ui-panel2); color: var(--ui-ink); border: 1px solid #363e52;
+    padding: 6px 12px; border-radius: 7px; font-size: 12px; cursor: pointer;
+  }
+  input[type="search"], input[type="text"] { cursor: text; }
+  input[type="search"] { width: 220px; }
+  button.tab { border-radius: 999px; color: var(--ui-muted); background: #1b202c; }
+  button.tab.active { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; font-weight: 700; }
+  button.primary { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.1); }
+  .lab-box {
+    margin: 14px 24px 0; padding: 14px 18px; border-radius: 12px;
+    background: var(--ui-panel); border: 1px solid var(--ui-border);
+    display: none; flex-direction: column; gap: 12px;
+  }
+  .lab-box.open { display: flex; }
+  .lab-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .scale-strip { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  .scale-cell { border-radius: 7px; padding: 10px 6px; text-align: center; font-size: 11px; font-family: monospace; font-weight: 700; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 16px; padding: 18px 24px 40px;
+  }
+  .p-card {
+    background: var(--ui-panel); border: 1px solid var(--ui-border); border-radius: 14px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .stage-preview {
+    position: relative; padding: 16px; min-height: 184px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    overflow: hidden;
+  }
+  .stage-glow { position: absolute; inset: 0; pointer-events: none; }
+  .stage-inner {
+    position: relative; z-index: 1; border-radius: 11px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .stage-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .stage-pill { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.04em; }
+  .stage-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
+  .stage-sub { font-size: 12px; line-height: 1.4; }
+  .stage-dim { font-size: 10px; font-family: monospace; }
+  .stage-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+  .stage-cta { font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 7px; display: inline-block; }
+  .mini-bars { display: flex; align-items: flex-end; gap: 4px; height: 22px; }
+  .mini-bar { width: 7px; border-radius: 2px; }
+  .card-meta { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .meta-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .meta-title { font-size: 14px; font-weight: 700; }
+  .meta-id { font-size: 11px; color: var(--ui-muted); font-family: monospace; }
+  .swatch-row { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .sw {
+    height: 22px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12);
+    position: relative; cursor: pointer;
+  }
+  .badges-row { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; }
+  .pill-info { padding: 2px 7px; border-radius: 6px; background: #232838; color: #c7d0e2; font-family: monospace; }
+  .pill-pass { background: rgba(46, 204, 113, 0.16); color: #7ef2a9; }
+  .pill-warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+  .chapter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .ch-chip {
+    border-radius: 6px; padding: 4px 6px; font-size: 10px; font-family: monospace;
+    font-weight: 700; text-align: center;
+  }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .actions button, .actions a {
+    font-size: 11px; padding: 5px 9px; border-radius: 6px; text-decoration: none;
+    background: #242a3a; color: var(--ui-ink); border: 1px solid #353d52; cursor: pointer;
+  }
+  .actions a.go-mg { background: rgba(91,140,255,0.2); border-color: rgba(91,140,255,0.45); color: #bcd2ff; font-weight: 600; }
+  .domain-card {
+    background: var(--ui-panel); border: 1px solid var(--ui-border); border-radius: 14px;
+    padding: 16px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .domain-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .domain-mini { border-radius: 10px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.08); }
+  .domain-kv { font-size: 12px; color: var(--ui-muted); line-height: 1.55; }
+  .domain-kv b { color: var(--ui-ink); }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 99;
+    background: #1f2937; color: #f9fafb; border: 1px solid #4b5563;
+    padding: 10px 14px; border-radius: 9px; font-size: 12px; display: none;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmatic Video Studio v6.2 · 美術配色與領域系統畫廊 <span class="badge" id="countBadge">33 套 14-Token 色票</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <button id="btnToggleLab">OKLCH 自訂品牌色實驗室</button>
+    <a href="./mg-kit-gallery.html" style="color:#9dbaff;font-size:12px;text-decoration:none;padding:6px 10px;border:1px solid #36456b;border-radius:7px;">前往 120 款 MG 動效畫廊 →</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="tabs" id="tabs"></div>
+  <select id="toneSel">
+    <option value="all">全部明暗調性</option>
+    <option value="light">僅淺底（Light）</option>
+    <option value="dark">僅深底（Dark）</option>
+  </select>
+  <input id="searchBox" type="search" placeholder="搜尋色票名 / ID / 題材關鍵字..." />
+</div>
+
+<section class="lab-box" id="labBox">
+  <div class="lab-row">
+    <strong style="font-size:13px;">OKLCH 品牌色即時生成（自動 WCAG 校準 + 10 階色尺 + 4 章節輪換）：</strong>
+    <input type="color" id="labPicker" value="#2f5bff" style="width:36px;height:28px;padding:0;border:none;background:none;" />
+    <input type="text" id="labHex" value="#2f5bff" style="width:94px;font-family:monospace;" />
+    <select id="labScheme">
+      <option value="split-complementary">分裂互補（Split-Complementary）</option>
+      <option value="analogous">類比和聲（Analogous）</option>
+      <option value="complementary">互補對比（Complementary）</option>
+      <option value="triadic">三角均衡（Triadic）</option>
+    </select>
+    <label style="font-size:12px;"><input type="checkbox" id="labDark" /> 深底模式</label>
+    <button class="primary" id="btnCopyLab">複製生成 JSON</button>
+  </div>
+  <div id="labOut"></div>
+</section>
+
+<main class="grid" id="grid"></main>
+<div class="toast" id="toast"></div>
+
+<script src="../lib/color-system.js"></script>
+<script>
+(function () {
+  const C = window.ColorSystem;
+  const grid = document.getElementById('grid');
+  const tabsEl = document.getElementById('tabs');
+  const toneSel = document.getElementById('toneSel');
+  const searchBox = document.getElementById('searchBox');
+  const toastEl = document.getElementById('toast');
+
+  document.getElementById('countBadge').textContent = `${C.CURATED_THEMES.length} 套 14-Token 色票 · ${C.DOMAIN_PROFILES.length} 大領域檔`;
+
+  let activeTab = 'all';
+  let activeTone = 'all';
+  let searchQuery = '';
+  const flippedMap = new Map();
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.display = 'block';
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { toastEl.style.display = 'none'; }, 2000);
+  }
+
+  function copyText(txt, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast(`已複製 ${label}`)).catch(() => showToast(`複製完成：${label}`));
+    } else {
+      showToast(`已備妥 ${label}`);
+    }
+  }
+
+  const TAB_DEFS = [
+    { key: 'all', label: `全部色票 (${C.CURATED_THEMES.length})` },
+    { key: 'brand', label: `品牌與和紙 (${C.listThemes('brand').length})` },
+    { key: 'look', label: `8 大電影舞台 Look (${C.listThemes('look').length})` },
+    { key: 'mg', label: `10 套 MG 風格色 (${C.listThemes('mg').length})` },
+    { key: 'explainer', label: `科普與編輯 (${C.listThemes('explainer').length})` },
+    { key: 'domains', label: `8 大垂直領域方案 (${C.DOMAIN_PROFILES.length})` },
+  ];
+
+  TAB_DEFS.forEach((td) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (td.key === activeTab ? ' active' : '');
+    b.textContent = td.label;
+    b.onclick = () => {
+      activeTab = td.key;
+      document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      render();
+    };
+    tabsEl.appendChild(b);
+  });
+
+  function buildStageHtml(t) {
+    const [top, mid, btm] = t.bgGradient;
+    const glowBg = `radial-gradient(ellipse 68% 65% at 84% 16%, ${C.alpha(t.light, t.dark ? 0.34 : 0.65)} 0%, transparent 72%), radial-gradient(ellipse 52% 48% at 14% 92%, ${C.alpha(t.accent2, t.dark ? 0.16 : 0.12)} 0%, transparent 70%)`;
+    return `
+      <div class="stage-preview" style="background:linear-gradient(180deg, ${top} 0%, ${mid} 52%, ${btm} 100%);">
+        <div class="stage-glow" style="background:${glowBg};"></div>
+        <div class="stage-inner" style="background:${t.surface}; border:1px solid ${t.line}; box-shadow:0 12px 26px ${C.alpha(t.shadow, t.dark ? 0.42 : 0.14)};">
+          <div class="stage-top">
+            <span class="stage-pill" style="background:${t.surface2}; color:${t.accent2}; border:1px solid ${t.line};">${t.defaultBackdrop} · ${t.defaultFrame}</span>
+            <span class="stage-dim" style="color:${t.ink3};">${t.dark ? 'DARK ACT' : 'LIGHT ACT'}</span>
+          </div>
+          <div class="stage-title" style="color:${t.textPrimary};">
+            焦點觀點：<span style="background:${t.marker}; padding:0 4px; border-radius:4px;">確定性</span> 驅動敘事
+          </div>
+          <div class="stage-sub" style="color:${t.textSecondary};">單一主強調色鎖定視線，次色點綴不超過 5% 畫面。</div>
+          <div class="stage-bottom">
+            <span class="stage-cta" style="background:${t.accent}; color:${t.onAccent};">主按鈕 Accent</span>
+            <div class="mini-bars">
+              <span class="mini-bar" style="height:48%; background:${t.dataSeries[0] || t.accent};"></span>
+              <span class="mini-bar" style="height:72%; background:${t.dataSeries[1] || t.accent2};"></span>
+              <span class="mini-bar" style="height:100%; background:${t.positive};"></span>
+              <span class="mini-bar" style="height:36%; background:${t.negative};"></span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderDomains() {
+    const q = searchQuery.trim().toLowerCase();
+    const list = C.DOMAIN_PROFILES.filter((p) => !q || p.name.toLowerCase().includes(q) || p.id.includes(q) || p.keywords.some((k) => k.toLowerCase().includes(q)));
+    grid.innerHTML = '';
+    list.forEach((p) => {
+      const prim = C.getTheme(p.primaryThemeId);
+      const ctr = C.getTheme(p.counterActThemeId);
+      const chs = C.generateChapterSwatches(prim, 4).chapters;
+      const card = document.createElement('article');
+      card.className = 'domain-card';
+      card.innerHTML = `
+        <div class="meta-head">
+          <div>
+            <div class="meta-title">${p.name}</div>
+            <div class="meta-id">${p.id} · energy=${p.energy}</div>
+          </div>
+          <a class="go-mg" href="./mg-kit-gallery.html?palette=${encodeURIComponent(prim.id)}" style="font-size:11px;padding:5px 9px;border-radius:6px;text-decoration:none;background:rgba(91,140,255,0.2);color:#bcd2ff;border:1px solid rgba(91,140,255,0.4);">套入 MG 畫廊</a>
+        </div>
+        <div class="domain-pair">
+          <div class="domain-mini" style="background:${prim.canvas}; color:${prim.textPrimary}; border-color:${prim.line};">
+            <div style="font-size:10px;color:${prim.textSecondary};">主幕（Primary）</div>
+            <div style="font-size:13px;font-weight:800;margin:3px 0;">${prim.id}</div>
+            <span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;background:${prim.accent};color:${prim.onAccent};">${prim.accent}</span>
+          </div>
+          <div class="domain-mini" style="background:${ctr.canvas}; color:${ctr.textPrimary}; border-color:${ctr.line};">
+            <div style="font-size:10px;color:${ctr.textSecondary};">反差幕（Counter-Act）</div>
+            <div style="font-size:13px;font-weight:800;margin:3px 0;">${ctr.id}</div>
+            <span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;background:${ctr.accent};color:${ctr.onAccent};">${ctr.accent}</span>
+          </div>
+        </div>
+        <div class="domain-kv">
+          <div><b>底色策略：</b>${p.canvasStrategy}</div>
+          <div><b>字體氣質：</b>${p.typography}</div>
+          <div><b>材質卡片：</b>${p.cardStyle}</div>
+          <div><b>圖表語言：</b>${p.chartLanguage}</div>
+          <div><b>預設幕底 / 外框：</b><code>${p.defaultBackdrop}</code> / <code>${p.darkBackdrop}</code> · <code>${p.defaultFrame}</code></div>
+        </div>
+        <div class="chapter-row">
+          ${chs.map((c) => `<div class="ch-chip" style="background:${c.accent};color:${c.onAccent};">${c.chapterLabel} ${c.accent}</div>`).join('')}
+        </div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  function render() {
+    if (activeTab === 'domains') { renderDomains(); return; }
+    const q = searchQuery.trim().toLowerCase();
+    const list = C.listThemes(activeTab).filter((t) => {
+      if (activeTone !== 'all' && t.tone !== activeTone) return false;
+      if (q && !t.name.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q) && !t.keywords.some((k) => k.toLowerCase().includes(q))) return false;
+      return true;
+    });
+
+    grid.innerHTML = '';
+    list.forEach((baseTheme) => {
+      const isFlipped = !!flippedMap.get(baseTheme.id);
+      const t = isFlipped ? C.getCounterActTheme(baseTheme.id) : baseTheme;
+      const exp = C.exportThemeForPipeline(t);
+      const chs = C.generateChapterSwatches(t, 4).chapters;
+      const swList = [
+        ['canvas', t.canvas], ['surface', t.surface], ['surface2', t.surface2],
+        ['ink', t.textPrimary], ['ink2', t.textSecondary], ['accent', t.accent],
+        ['accent2', t.accent2], ['positive', t.positive], ['negative', t.negative],
+      ];
+
+      const card = document.createElement('article');
+      card.className = 'p-card';
+      card.dataset.themeId = baseTheme.id;
+      card.innerHTML = `
+        ${buildStageHtml(t)}
+        <div class="card-meta">
+          <div class="meta-head">
+            <div>
+              <div class="meta-title">${t.name}${isFlipped ? '（反差幕預覽）' : ''}</div>
+              <div class="meta-id">${t.id} · group=${t.group} · counterAct=${t.counterAct}</div>
+            </div>
+          </div>
+          <div class="swatch-row">
+            ${swList.map(([k, hex]) => `<div class="sw" title="${k}: ${hex}" data-hex="${hex}" style="background:${hex};"></div>`).join('')}
+          </div>
+          <div class="badges-row">
+            <span class="pill-info ${exp.wcag.primaryTextRatio >= 7 ? 'pill-pass' : 'pill-warn'}">主字 ${exp.wcag.primaryTextRatio}:1</span>
+            <span class="pill-info ${exp.wcag.secondaryTextRatio >= 4.5 ? 'pill-pass' : 'pill-warn'}">次字 ${exp.wcag.secondaryTextRatio}:1</span>
+            <span class="pill-info">按鈕 ${exp.wcag.onAccentRatio}:1</span>
+            <span class="pill-info">${t.lightSafety.flashMode}</span>
+          </div>
+          <div class="chapter-row">
+            ${chs.map((c) => `<div class="ch-chip" title="OKLCH ${c.hueDeg}° 對比 ${c.contrastWithCanvas}:1" style="background:${c.accent};color:${c.onAccent};">${c.chapterLabel} ${c.accent}</div>`).join('')}
+          </div>
+          <div class="actions">
+            <a class="go-mg" href="./mg-kit-gallery.html?palette=${encodeURIComponent(t.id)}">在 MG 畫廊試看</a>
+            <button data-act="flip">${isFlipped ? '還原主幕' : '反差幕預覽'}</button>
+            <button data-act="css">複製 CSS Vars</button>
+            <button data-act="json">複製 14-Token JSON</button>
+          </div>
+        </div>`;
+
+      card.querySelectorAll('.sw').forEach((el) => {
+        el.onclick = () => copyText(el.dataset.hex, el.dataset.hex);
+      });
+      card.querySelector('[data-act="flip"]').onclick = () => {
+        flippedMap.set(baseTheme.id, !isFlipped);
+        render();
+      };
+      card.querySelector('[data-act="css"]').onclick = () => {
+        const css = `:root {\n${Object.entries(exp.cssVars).map(([k, v]) => `  ${k}: ${v};`).join('\n')}\n}`;
+        copyText(css, `${t.id} CSS Vars`);
+      };
+      card.querySelector('[data-act="json"]').onclick = () => {
+        copyText(JSON.stringify(exp, null, 2), `${t.id} JSON`);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  // Interactive OKLCH Lab
+  const labBox = document.getElementById('labBox');
+  const labPicker = document.getElementById('labPicker');
+  const labHex = document.getElementById('labHex');
+  const labScheme = document.getElementById('labScheme');
+  const labDark = document.getElementById('labDark');
+  const labOut = document.getElementById('labOut');
+  let lastLabJson = {};
+
+  function updateLab() {
+    const hex = /^#[0-9a-f]{6}$/i.test(labHex.value.trim()) ? labHex.value.trim() : '#2f5bff';
+    const harm = C.generateHarmony(hex, labScheme.value, labDark.checked);
+    const scale = C.generateTonalScale(hex);
+    const chapters = C.generateChapterSwatches(hex, 4).chapters;
+    lastLabJson = { baseHex: hex, harmony: harm, tonalScale: scale, chapters };
+    labOut.innerHTML = `
+      <div style="font-size:11px;color:#9aa3b5;margin-bottom:6px;">OKLCH 10 階感知色尺（50..900）｜WCAG 主字 ${harm.wcag.primaryTextRatio}:1 · 次字 ${harm.wcag.secondaryTextRatio}:1 · Accent ${harm.wcag.accentRatio}:1</div>
+      <div class="scale-strip">
+        ${Object.entries(scale).map(([k, v]) => `<div class="scale-cell" style="background:${v};color:${C.pickOnAccent(v)};">${k}<br>${v}</div>`).join('')}
+      </div>
+      <div style="font-size:11px;color:#9aa3b5;margin:10px 0 6px;">4 章節等明度色相輪換（同族不同章）：</div>
+      <div class="chapter-row">
+        ${chapters.map((c) => `<div class="ch-chip" style="background:${c.accent};color:${c.onAccent};padding:7px;">${c.chapterLabel} · ${c.accent} (${c.hueDeg}°)</div>`).join('')}
+      </div>`;
+  }
+
+  document.getElementById('btnToggleLab').onclick = () => {
+    labBox.classList.toggle('open');
+    if (labBox.classList.contains('open')) updateLab();
+  };
+  labPicker.oninput = () => { labHex.value = labPicker.value; updateLab(); };
+  labHex.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(labHex.value.trim())) labPicker.value = labHex.value.trim(); updateLab(); };
+  labScheme.onchange = updateLab;
+  labDark.onchange = updateLab;
+  document.getElementById('btnCopyLab').onclick = () => copyText(JSON.stringify(lastLabJson, null, 2), 'OKLCH 品牌色 JSON');
+
+  toneSel.onchange = (e) => { activeTone = e.target.value; render(); };
+  searchBox.oninput = (e) => { searchQuery = e.target.value; render(); };
+
+  window.__PALETTE_GALLERY__ = { count: C.CURATED_THEMES.length, domains: C.DOMAIN_PROFILES.length };
+  render();
+})();
+</script>
+</body>
+</html>

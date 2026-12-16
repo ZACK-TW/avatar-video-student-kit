@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>點雲與 3DGS 電影工作台｜Cinematic Point Cloud Studio v3</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #0c0e13;
+    --panel: rgba(15, 18, 24, 0.90);
+    --border: rgba(255, 255, 255, 0.13);
+    --text: #eceae4;
+    --muted: #9aa2b0;
+    --accent: #d89b56;
+  }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+  }
+  body.headless-clean { background: #000; }
+  body.headless-clean #hud, body.headless-clean #drawer, body.headless-clean #togglePanelBtn { display: none !important; }
+  body.headless-clean #wrap { padding: 0; }
+  body.headless-clean #stageBox { max-width: none; max-height: none; width: 100vw; height: 100vh; box-shadow: none; }
+
+  #wrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px 16px 84px 16px;
+  }
+  #stageBox {
+    position: relative;
+    width: 100%; height: 100%;
+    max-width: 1280px; max-height: 720px;
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    background: #0a0c10;
+    cursor: grab;
+  }
+  #stageBox:active { cursor: grabbing; }
+  #stageBox.drag-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
+  canvas#stage { width: 100%; height: 100%; display: block; }
+
+  /* 克制電影排印疊層（預設關閉，呈現純淨畫面；絕不使用 AI 味編號或偽遙測字） */
+  #captionLayer {
+    position: absolute; inset: 0; pointer-events: none;
+    padding: 46px 56px;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+    transition: opacity 0.35s ease;
+  }
+  #captionLayer.hidden { opacity: 0; }
+  #captionLayer.light-ink { color: #1b1a18; }
+  #captionLayer.dark-ink { color: #f2efe9; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.42); }
+  #captionLayer h1 {
+    margin: 0 0 6px 0; font-size: 36px; font-weight: 600; letter-spacing: 0.06em;
+    font-family: "Noto Serif TC", "Songti TC", Georgia, serif;
+  }
+  #captionLayer p {
+    margin: 0; font-size: 13px; letter-spacing: 0.08em; opacity: 0.78;
+  }
+
+  /* 底部精簡播放與場景列 */
+  #hud {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 9px 14px;
+    backdrop-filter: blur(12px); font-size: 12px; max-width: 96vw;
+  }
+  button, select, input[type=text] {
+    background: rgba(255, 255, 255, 0.07); color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 6px;
+    padding: 5px 10px; font-size: 12px; font-family: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover, select:hover { background: rgba(255, 255, 255, 0.14); }
+  button:disabled { opacity: 0.48; cursor: not-allowed; }
+  button.primary { background: rgba(216, 155, 86, 0.22); border-color: rgba(216, 155, 86, 0.55); color: #f7dfc0; }
+  button.active { background: rgba(216, 155, 86, 0.30); border-color: rgba(216, 155, 86, 0.72); color: #ffe7c7; }
+  select option { background: #151820; color: #eceae4; }
+  input[type=range] { accent-color: var(--accent); cursor: pointer; }
+  #scrub { width: 165px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #cfc9bc; font-size: 11px; }
+
+  /* 右側可摺疊光學與素材工作台 */
+  #togglePanelBtn {
+    position: fixed; top: 14px; right: 16px; z-index: 30;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px; backdrop-filter: blur(10px);
+  }
+  #drawer {
+    position: fixed; top: 52px; right: 16px; width: 302px; max-height: calc(100vh - 144px);
+    overflow-y: auto; z-index: 25;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px; backdrop-filter: blur(14px);
+    font-size: 12px; display: flex; flex-direction: column; gap: 12px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #drawer.collapsed { opacity: 0; pointer-events: none; transform: translateX(18px); }
+  .sec-title {
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 6px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .row label { color: #d5d8e0; font-size: 12px; }
+  .row input[type=range] { width: 132px; }
+  .row .val { width: 36px; text-align: right; font-family: ui-monospace, Consolas, monospace; color: var(--muted); font-size: 11px; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .pill-group { display: flex; gap: 4px; }
+  .pill-group button { flex: 1; padding: 4px 6px; font-size: 11px; }
+  .drop-box {
+    border: 1px dashed rgba(255, 255, 255, 0.28); border-radius: 8px;
+    padding: 10px; text-align: center; cursor: pointer; color: #cfd5df;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .drop-box:hover { border-color: var(--accent); background: rgba(216, 155, 86, 0.08); }
+  #exportProgress {
+    font-size: 11px; color: #f3d2a4; min-height: 14px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+</style>
+</head>
+<body>
+<button id="togglePanelBtn">光學・3DGS・匯出面板</button>
+
+<aside id="drawer">
+  <div>
+    <div class="sec-title">渲染引擎形態與子幀品質</div>
+    <div class="pill-group" id="modeGroup" style="margin-bottom:6px">
+      <button data-mode="points" class="active">光學點雲 Points</button>
+      <button data-mode="splats">3D 高斯筆觸 Splats</button>
+    </div>
+    <div class="pill-group" id="sppGroup">
+      <button data-spp="1" class="active">預覽 SPP 1</button>
+      <button data-spp="4">電影 SPP 4</button>
+      <button data-spp="8">母帶 SPP 8</button>
+    </div>
+    <div class="hint" style="margin-top:6px" id="perfStat">HDR Float · 就緒</div>
+  </div>
+
+  <div>
+    <div class="sec-title">色彩氛圍與色調映射</div>
+    <div class="stack">
+      <select id="paletteSel"></select>
+      <div class="row" style="margin-top:4px">
+        <label>Tone Map</label>
+        <select id="tonemapSel" style="width:152px">
+          <option value="auto">自動（依場景）</option>
+          <option value="2">ACES + AgX 混合</option>
+          <option value="1">AgX Punchy</option>
+          <option value="0">ACES Filmic</option>
+          <option value="3">Soft Paper 淺紙</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">光學・大氣・Potree EDL 輪廓陰影</div>
+    <div class="row"><label>曝光 Exposure</label><input id="slExp" type="range" min="0.5" max="1.8" step="0.02" value="1"><span class="val" id="vExp">1.00</span></div>
+    <div class="row"><label>輝光 Bloom</label><input id="slBloom" type="range" min="0" max="2.2" step="0.05" value="1"><span class="val" id="vBloom">1.00</span></div>
+    <div class="row"><label>EDL 深度陰影</label><input id="slEdl" type="range" min="0" max="2.0" step="0.05" value="0"><span class="val" id="vEdl">0.00</span></div>
+    <div class="row"><label>景深 DoF</label><input id="slDof" type="range" min="0" max="2.2" step="0.05" value="1"><span class="val" id="vDof">1.00</span></div>
+    <div class="row"><label>大氣霧 Fog</label><input id="slFog" type="range" min="0" max="2.2" step="0.05" value="1"><span class="val" id="vFog">1.00</span></div>
+    <div class="row"><label>粒子／橢球大小</label><input id="slSize" type="range" min="0.5" max="1.9" step="0.05" value="1"><span class="val" id="vSize">1.00</span></div>
+    <div class="row"><label>移焦微調</label><input id="slFocus" type="range" min="-2.5" max="2.5" step="0.05" value="0"><span class="val" id="vFocus">0.00</span></div>
+  </div>
+
+  <div id="textSection" style="display:none">
+    <div class="sec-title">自訂 3D 文字點雲</div>
+    <div class="stack">
+      <input id="txtTitle" type="text" value="光影成詩" placeholder="輸入繁中或英文主標題">
+      <input id="txtSub" type="text" value="POINT CLOUD CINEMA" placeholder="副標題（選填）">
+      <button id="btnApplyText" class="primary">立即凝聚點雲文字</button>
+    </div>
+  </div>
+
+  <div id="imageSection" style="display:none">
+    <div class="sec-title">自訂圖片 → 2.5D 深度點雲</div>
+    <div class="stack">
+      <div id="dropZoneImg" class="drop-box">點擊選擇或拖放 PNG / JPG 圖片</div>
+      <input id="fileInputImg" type="file" accept="image/*" style="display:none">
+      <button id="btnResetImg">還原內建晨曦雪峰圖</button>
+    </div>
+  </div>
+
+  <div id="splatSection" style="display:none">
+    <div class="sec-title">真實 3DGS 掃描檔匯入（.splat / .ply）</div>
+    <div class="stack">
+      <div id="dropZoneSplat" class="drop-box">點擊選擇或拖放 .splat / .ply 檔案</div>
+      <input id="fileInputSplat" type="file" accept=".splat,.ply" style="display:none">
+      <div class="hint" id="splatInfo">目前：內建各向異性互鎖雕塑（支援 Luma/Polycam/INRIA 3DGS 與標準彩色 PLY）</div>
+      <button id="btnResetSplat">還原內建 3DGS 雕塑</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-title">多幕成片・程式音效・瀏覽器直出</div>
+    <div class="stack">
+      <div class="row" style="margin:0">
+        <label>節目模式</label>
+        <button id="btnFilmMode">單鏡模式</button>
+      </div>
+      <div class="row" style="margin:0">
+        <label>畫面字幕疊層</label>
+        <button id="btnCaption">關閉（純淨電影）</button>
+      </div>
+      <div class="pill-group">
+        <button id="btnAudio">原聲預覽：關</button>
+        <button id="btnExportWav">下載原聲 WAV</button>
+      </div>
+      <div class="pill-group">
+        <button id="btnResetCam">重置運鏡</button>
+        <button id="btnExportPng">匯出 SPP 8 靜圖</button>
+      </div>
+      <button id="btnExportMp4" class="primary">瀏覽器直出 MP4（WebCodecs 免 FFmpeg）</button>
+      <div id="exportProgress"></div>
+      <div class="hint">可將任意 .splat / .ply / 圖片直接拖放至中央畫布；拖曳環繞、滾輪縮放。</div>
+    </div>
+  </div>
+</aside>
+
+<div id="wrap">
+  <div id="stageBox">
+    <canvas id="stage" width="1280" height="720"></canvas>
+    <div id="captionLayer" class="dark-ink hidden">
+      <h1 id="capTitle">落日水岸點雲城市</h1>
+      <p id="capSub">85,000 微粒 · 純程式濱海天際線 · 拱橋暖燈與夕陽水面耀光</p>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <button id="btnPlay">暫停</button>
+  <input id="scrub" type="range" min="0" max="239" value="0">
+  <span class="mono" id="frameInfo">F 000 / 240</span>
+  <select id="presetSel"></select>
+</div>
+
+<!-- 100% 自包含零依賴核心模組（支援 file:// 離線雙擊開啟） -->
+<script src="../lib/glsl-snippets.js"></script>
+<script src="../lib/motion-physics.js"></script>
+<script src="../lib/cinematic-camera.js"></script>
+<script src="../lib/cinematic-post-pipeline.js"></script>
+<script src="../lib/gaussian-splat-core.js"></script>
+<script src="../lib/webgl-curved-text.js"></script>
+<script src="../lib/kinetic-text-engine.js"></script>
+<script src="../lib/pointcloud-style-presets.js"></script>
+<script src="../lib/pointcloud-text-overlay.js"></script>
+<script src="../lib/pointcloud-engine.js"></script>
+<script src="../lib/pointcloud-director.js"></script>
+<script src="../lib/webcodecs-mp4-exporter.js"></script>
+
+<script>
+'use strict';
+(async () => {
+  const qs = new URLSearchParams(location.search);
+  const W = Number(qs.get('w')) || 1280;
+  const H = Number(qs.get('h')) || 720;
+  const FPS = Number(qs.get('fps')) || 30;
+  let filmTimeline = new window.PointCloudDirector.FilmTimeline(window.PointCloudDirector.DEFAULT_FILM_STORYBOARD);
+  const storyboardUrl = qs.get('storyboard') || '';
+  const startFilmMode = qs.get('film') === '1' || Boolean(storyboardUrl);
+  const TextOverlayCtor = window.PointCloudTextOverlay && (window.PointCloudTextOverlay.PointCloudTextOverlay || window.PointCloudTextOverlay);
+  const textOverlay = TextOverlayCtor ? new TextOverlayCtor(W, H) : null;
+  let DUR = Number(qs.get('frames')) || (startFilmMode ? filmTimeline.totalFrames : 240);
+
+  const META = { width: W, height: H, fps: FPS, durationFrames: DUR };
+  window.__VIDEO_META__ = META;
+  window.__VIDEO_READY__ = false;
+
+  if (qs.get('hud') === '0') document.body.classList.add('headless-clean');
+
+  const canvas = document.getElementById('stage');
+  canvas.width = W; canvas.height = H;
+
+  const engine = new window.PointCloudEngine(canvas, {
+    width: W,
+    height: H,
+    preset: qs.get('preset') || 'sunset-harbor-city',
+    palette: qs.get('palette') || 'native',
+    renderMode: qs.get('renderMode') || 'points',
+    spp: Number(qs.get('spp')) || 1,
+    seed: Number(qs.get('seed')) || 42
+  });
+
+  if (qs.has('renderMode')) engine.setRenderMode(qs.get('renderMode'));
+  if (qs.has('edl')) engine.setOverrides({ edlBonus: Number(qs.get('edl')) });
+  if (qs.has('title')) engine.setCustomText(qs.get('title'), qs.get('sub') || '');
+
+  const soundPlayer = new window.PointCloudDirector.SoundSynth.BrowserSoundPlayer();
+
+  // UI 元件參考
+  const presetSel = document.getElementById('presetSel');
+  const paletteSel = document.getElementById('paletteSel');
+  const tonemapSel = document.getElementById('tonemapSel');
+  const scrub = document.getElementById('scrub');
+  const frameInfo = document.getElementById('frameInfo');
+  const btnPlay = document.getElementById('btnPlay');
+  const perfStat = document.getElementById('perfStat');
+  const captionLayer = document.getElementById('captionLayer');
+  const capTitle = document.getElementById('capTitle');
+  const capSub = document.getElementById('capSub');
+  const btnCaption = document.getElementById('btnCaption');
+  const btnFilmMode = document.getElementById('btnFilmMode');
+  const btnAudio = document.getElementById('btnAudio');
+  const btnExportMp4 = document.getElementById('btnExportMp4');
+  const exportProgress = document.getElementById('exportProgress');
+  const textSection = document.getElementById('textSection');
+  const imageSection = document.getElementById('imageSection');
+  const splatSection = document.getElementById('splatSection');
+  const splatInfo = document.getElementById('splatInfo');
+  const drawer = document.getElementById('drawer');
+  const stageBox = document.getElementById('stageBox');
+
+  for (const [id, cfg] of Object.entries(window.POINTCLOUD_PRESETS)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = cfg.name;
+    presetSel.appendChild(opt);
+  }
+  for (const [id, pal] of Object.entries(window.POINTCLOUD_PALETTES)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = pal.name;
+    paletteSel.appendChild(opt);
+  }
+
+  const state = {
+    frame: Number(qs.get('frame')) || 0,
+    playing: !qs.has('frame') && qs.get('hud') !== '0',
+    showCaption: qs.get('caption') === '1',
+    filmMode: startFilmMode,
+    audioOn: false,
+    spp: engine.spp,
+    lastInfo: null
+  };
+
+  function currentTotalFrames() {
+    return state.filmMode ? filmTimeline.totalFrames : META.durationFrames;
+  }
+
+  function rebuildAudioTrack(autoPlay = false) {
+    const pcm = state.filmMode
+      ? window.PointCloudDirector.SoundSynth.synthesizeSoundtrack({ storyboard: window.PointCloudDirector.DEFAULT_FILM_STORYBOARD, seed: engine.seed })
+      : window.PointCloudDirector.SoundSynth.synthesizeSoundtrack({ durationSec: META.durationFrames / META.fps, preset: engine.presetId, seed: engine.seed });
+    soundPlayer.load(pcm);
+    if (autoPlay && state.audioOn && state.playing) {
+      soundPlayer.playFrom(state.frame / META.fps, true);
+    }
+    return pcm;
+  }
+
+  function syncUI(filmState = null) {
+    const cfg = engine.getPresetConfig();
+    const pal = window.POINTCLOUD_PALETTES[engine.paletteId];
+    const isLight = cfg.tone === 'light' || Boolean(pal && pal.forcePaper);
+    const total = currentTotalFrames();
+    scrub.max = String(total - 1);
+
+    presetSel.value = engine.presetId;
+    presetSel.disabled = state.filmMode;
+    paletteSel.value = engine.paletteId;
+
+    if (filmState && filmState.shot.caption) {
+      capTitle.textContent = filmState.shot.caption.title;
+      capSub.textContent = filmState.shot.caption.sub;
+    } else {
+      capTitle.textContent = engine.presetId === 'typo-point-morph' ? engine.customText.title : cfg.name;
+      capSub.textContent = cfg.subtitle;
+    }
+    captionLayer.className = (isLight ? 'light-ink' : 'dark-ink') + (state.showCaption ? '' : ' hidden');
+    btnCaption.textContent = state.showCaption ? '開啟（極簡標題）' : '關閉（純淨電影）';
+    btnFilmMode.textContent = state.filmMode ? '多幕短片（4 幕聯播）' : '單鏡模式';
+    btnFilmMode.classList.toggle('active', state.filmMode);
+    btnAudio.textContent = state.audioOn ? '原聲預覽：開' : '原聲預覽：關';
+    btnAudio.classList.toggle('active', state.audioOn);
+
+    textSection.style.display = engine.presetId === 'typo-point-morph' ? 'block' : 'none';
+    imageSection.style.display = engine.presetId === 'image-depth-cloud' ? 'block' : 'none';
+    splatSection.style.display = (engine.presetId === 'gaussian-splat-scene' || engine.renderMode === 'splats') ? 'block' : 'none';
+    btnPlay.textContent = state.playing ? '暫停' : '播放';
+
+    document.querySelectorAll('#sppGroup button').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.spp) === state.spp);
+    });
+    document.querySelectorAll('#modeGroup button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mode === engine.renderMode);
+    });
+  }
+
+  // ---- 標準編程式影片契約（同時支援單鏡與多幕短片）----
+  window.renderFrame = (requestedFrame, opts = {}) => {
+    const t0 = performance.now();
+    const total = currentTotalFrames();
+    const f = Math.max(0, Math.min(total - 1, Math.round(requestedFrame)));
+    state.frame = f;
+    const info = state.filmMode
+      ? filmTimeline.renderFilmFrame(engine, f, { ...opts, textOverlay: filmTimeline.isV4 ? textOverlay : null })
+      : engine.renderFrame(f, META.durationFrames, META.fps, opts);
+    state.lastInfo = info;
+    const ms = performance.now() - t0;
+
+    if (info.filmState) syncUI(info.filmState);
+    scrub.value = String(f);
+    frameInfo.textContent = `F ${String(f).padStart(3, '0')} / ${total}`;
+    const modeTag = info.renderMode === 'splats' ? '3DGS 橢球' : '點雲';
+    const edlTag = info.edlStrength > 0.01 ? ` · EDL ${info.edlStrength.toFixed(2)}` : '';
+    perfStat.textContent = `${info.hdrFloat ? 'RGBA16F HDR' : 'RGBA8'} · ${modeTag} · ${(info.pointCount / 1000).toFixed(1)}k · SPP ${info.spp}${edlTag} · ${ms.toFixed(1)}ms`;
+    document.documentElement.dataset.frame = String(f);
+
+    // spacebunny 風格內部診斷探針（供自動化 QA 檢驗，免猜畫面內部數值）
+    window.__probe = {
+      frame: f,
+      totalFrames: total,
+      filmMode: state.filmMode,
+      preset: engine.presetId,
+      palette: engine.paletteId,
+      renderMode: info.renderMode,
+      pointCount: info.pointCount,
+      hdrFloat: info.hdrFloat,
+      spp: info.spp,
+      edlStrength: info.edlStrength,
+      focal: info.focal,
+      focusDist: info.focusDist,
+      renderMs: Number(ms.toFixed(2))
+    };
+    return info;
+  };
+
+  window.setPreset = (id, opts) => { state.filmMode = false; engine.setPreset(id, opts); syncUI(); if (state.audioOn) rebuildAudioTrack(true); return window.renderFrame(state.frame); };
+  window.setPalette = (id) => { engine.setPalette(id); syncUI(); return window.renderFrame(state.frame); };
+  window.setRenderMode = (m) => { engine.setRenderMode(m); syncUI(); return window.renderFrame(state.frame); };
+  window.setSpp = (n) => { state.spp = Number(n); engine.setSpp(state.spp); syncUI(); return window.renderFrame(state.frame); };
+  window.setFilmMode = (enabled) => {
+    state.filmMode = Boolean(enabled);
+    META.durationFrames = currentTotalFrames();
+    state.frame = 0;
+    syncUI();
+    if (state.audioOn) rebuildAudioTrack(true);
+    return window.renderFrame(0);
+  };
+  window.setCustomText = (t, s) => { engine.setCustomText(t, s); syncUI(); return window.renderFrame(state.frame); };
+  window.getCameraMetrics = () => engine.analyzeAllShots(META.durationFrames / META.fps, META.fps);
+  window.pointCloudEngine = engine;
+  window.filmTimeline = filmTimeline;
+  window.TEXTS = (tSec) => {
+    const f = Math.max(0, Math.min(currentTotalFrames() - 1, Math.round((tSec || 0) * META.fps)));
+    if (filmTimeline.isV4) {
+      const st = filmTimeline.evaluate(f);
+      const sp = window.PointCloudStylePresets.getStylePreset(st.shot.stylePreset || filmTimeline.stylePresetId);
+      textOverlay.renderFrame(st, sp);
+      return textOverlay.getVisibleTexts();
+    }
+    return [];
+  };
+
+  // 無頭高速串流介面（升級為 Triple-PBO + fenceSync 非阻塞回讀，消除 GPU Readback 停頓）
+  window.streamFramesToServer = async ({ port, from = 0, to = currentTotalFrames(), spp = 4, usePbo = true, filmMode = state.filmMode }) => {
+    state.filmMode = Boolean(filmMode);
+    const total = currentTotalFrames();
+    const end = Math.min(total, to);
+    const byteSize = (META.width / 4) * ((META.height * 3) / 2) * 4;
+    const t0 = performance.now();
+
+    const upload = async (frameIdx, buf) => {
+      const r = await fetch(`http://127.0.0.1:${port}/frame?i=${frameIdx}`, { method: 'POST', body: buf });
+      if (!r.ok) throw new Error(`frame ${frameIdx} upload failed: ${r.status}`);
+    };
+
+    if (usePbo && typeof engine.enqueueAsyncYUV === 'function') {
+      const bufs = [new Uint8Array(byteSize), new Uint8Array(byteSize), new Uint8Array(byteSize)];
+      const queue = [];
+      let inflightUpload = Promise.resolve();
+      let slot = 0;
+
+      for (let f = from; f < end; f++) {
+        if (state.filmMode) filmTimeline.renderFilmFrame(engine, f, { spp, toOffscreen: true, textOverlay: filmTimeline.isV4 ? textOverlay : null });
+        else engine.renderFrame(f, META.durationFrames, META.fps, { spp, toOffscreen: true });
+        const ticket = engine.enqueueAsyncYUV(slot);
+        queue.push({ f, ticket, bufIdx: slot % 3 });
+        slot++;
+
+        // 管線深度維持 2 幀：讓 GPU 背景複製 PBO 時同時渲染下一幀
+        if (queue.length >= 2) {
+          const item = queue.shift();
+          await inflightUpload;
+          const yuv = await engine.collectAsyncYUV(item.ticket, bufs[item.bufIdx]);
+          inflightUpload = upload(item.f, yuv);
+        }
+      }
+      while (queue.length > 0) {
+        const item = queue.shift();
+        await inflightUpload;
+        const yuv = await engine.collectAsyncYUV(item.ticket, bufs[item.bufIdx]);
+        inflightUpload = upload(item.f, yuv);
+      }
+      await inflightUpload;
+    } else {
+      const yuvBuf = new Uint8Array(byteSize);
+      for (let f = from; f < end; f++) {
+        if (state.filmMode) filmTimeline.renderFilmFrame(engine, f, { spp, toOffscreen: true, textOverlay: filmTimeline.isV4 ? textOverlay : null });
+        else engine.renderFrame(f, META.durationFrames, META.fps, { spp, toOffscreen: true });
+        engine.readYUV(yuvBuf);
+        await upload(f, yuvBuf);
+      }
+    }
+
+    await fetch(`http://127.0.0.1:${port}/done`, { method: 'POST' });
+    return performance.now() - t0;
+  };
+
+  // ---- 互動事件綁定 ----
+  document.getElementById('togglePanelBtn').addEventListener('click', () => drawer.classList.toggle('collapsed'));
+  presetSel.addEventListener('change', () => window.setPreset(presetSel.value));
+  paletteSel.addEventListener('change', () => window.setPalette(paletteSel.value));
+  tonemapSel.addEventListener('change', () => {
+    engine.setOverrides({ tonemapOverride: tonemapSel.value === 'auto' ? null : Number(tonemapSel.value) });
+    window.renderFrame(state.frame);
+  });
+
+  document.querySelectorAll('#modeGroup button').forEach((btn) => {
+    btn.addEventListener('click', () => window.setRenderMode(btn.dataset.mode));
+  });
+  document.querySelectorAll('#sppGroup button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = Number(btn.dataset.spp);
+      if (s >= 4) { state.playing = false; soundPlayer.stop(); }
+      window.setSpp(s);
+    });
+  });
+
+  const bindSlider = (id, valId, key) => {
+    const el = document.getElementById(id), vEl = document.getElementById(valId);
+    el.addEventListener('input', () => {
+      const v = Number(el.value);
+      vEl.textContent = v.toFixed(2);
+      engine.setOverrides({ [key]: v });
+      window.renderFrame(state.frame);
+    });
+  };
+  bindSlider('slExp', 'vExp', 'exposureMul');
+  bindSlider('slBloom', 'vBloom', 'bloomMul');
+  bindSlider('slEdl', 'vEdl', 'edlBonus');
+  bindSlider('slDof', 'vDof', 'dofMul');
+  bindSlider('slFog', 'vFog', 'fogMul');
+  bindSlider('slSize', 'vSize', 'sizeMul');
+  bindSlider('slFocus', 'vFocus', 'focusOffset');
+
+  document.getElementById('btnApplyText').addEventListener('click', () => {
+    window.setCustomText(document.getElementById('txtTitle').value, document.getElementById('txtSub').value);
+  });
+
+  // 圖片與 .splat/.ply 通用載入器
+  function handleAnyDroppedFile(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.splat') || name.endsWith('.ply')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state.filmMode = false;
+          const res = engine.loadSplatFile(reader.result, file.name);
+          splatInfo.textContent = `已載入 ${res.filename}（${res.count.toLocaleString()} splats · ${res.format}）`;
+          syncUI();
+          window.renderFrame(state.frame);
+        } catch (err) {
+          splatInfo.textContent = `載入失敗：${err.message}`;
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    } else if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          state.filmMode = false;
+          engine.setPreset('image-depth-cloud');
+          engine.setCustomImage(img);
+          syncUI();
+          window.renderFrame(state.frame);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  const dropZoneImg = document.getElementById('dropZoneImg');
+  const fileInputImg = document.getElementById('fileInputImg');
+  dropZoneImg.addEventListener('click', () => fileInputImg.click());
+  fileInputImg.addEventListener('change', () => handleAnyDroppedFile(fileInputImg.files[0]));
+  dropZoneImg.addEventListener('dragover', (e) => e.preventDefault());
+  dropZoneImg.addEventListener('drop', (e) => { e.preventDefault(); handleAnyDroppedFile(e.dataTransfer.files[0]); });
+  document.getElementById('btnResetImg').addEventListener('click', () => { engine.setCustomImage(null); window.renderFrame(state.frame); });
+
+  const dropZoneSplat = document.getElementById('dropZoneSplat');
+  const fileInputSplat = document.getElementById('fileInputSplat');
+  dropZoneSplat.addEventListener('click', () => fileInputSplat.click());
+  fileInputSplat.addEventListener('change', () => handleAnyDroppedFile(fileInputSplat.files[0]));
+  dropZoneSplat.addEventListener('dragover', (e) => e.preventDefault());
+  dropZoneSplat.addEventListener('drop', (e) => { e.preventDefault(); handleAnyDroppedFile(e.dataTransfer.files[0]); });
+  document.getElementById('btnResetSplat').addEventListener('click', () => {
+    engine.resetCustomSplat();
+    splatInfo.textContent = '目前：內建各向異性互鎖雕塑（支援 Luma/Polycam/INRIA 3DGS 與標準彩色 PLY）';
+    window.renderFrame(state.frame);
+  });
+
+  // 整個中央舞台亦支援直接拖放 .splat / .ply / 圖片
+  stageBox.addEventListener('dragover', (e) => { e.preventDefault(); stageBox.classList.add('drag-over'); });
+  stageBox.addEventListener('dragleave', () => stageBox.classList.remove('drag-over'));
+  stageBox.addEventListener('drop', (e) => {
+    e.preventDefault();
+    stageBox.classList.remove('drag-over');
+    handleAnyDroppedFile(e.dataTransfer.files[0]);
+  });
+
+  btnFilmMode.addEventListener('click', () => window.setFilmMode(!state.filmMode));
+  btnCaption.addEventListener('click', () => { state.showCaption = !state.showCaption; syncUI(); });
+
+  btnAudio.addEventListener('click', () => {
+    state.audioOn = !state.audioOn;
+    if (state.audioOn) rebuildAudioTrack(true);
+    else soundPlayer.stop();
+    syncUI();
+  });
+
+  document.getElementById('btnExportWav').addEventListener('click', () => {
+    const pcm = rebuildAudioTrack(false);
+    const wav = window.PointCloudDirector.SoundSynth.encodeWav16(pcm);
+    const blob = new Blob([wav], { type: 'audio/wav' });
+    const a = document.createElement('a');
+    a.download = `soundtrack-${state.filmMode ? 'multi-act-film' : engine.presetId}.wav`;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+  });
+
+  document.getElementById('btnResetCam').addEventListener('click', () => {
+    engine.setOverrides({ orbitYawOffset: 0, orbitPitchOffset: 0, zoomMul: 1.0, focusOffset: 0 });
+    document.getElementById('slFocus').value = '0'; document.getElementById('vFocus').textContent = '0.00';
+    window.renderFrame(state.frame);
+  });
+
+  document.getElementById('btnExportPng').addEventListener('click', () => {
+    window.renderFrame(state.frame, { spp: 8 });
+    const a = document.createElement('a');
+    a.download = `pointcloud-${engine.presetId}-f${String(state.frame).padStart(3, '0')}-spp8.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    window.renderFrame(state.frame);
+  });
+
+  // 瀏覽器原生一鍵硬體直出 MP4（WebCodecs + 純 JS ISO-BMFF BT.709 Muxer）
+  btnExportMp4.addEventListener('click', async () => {
+    if (!window.WebCodecsMp4Exporter.isSupported()) {
+      exportProgress.textContent = '此瀏覽器不支援 WebCodecs，請改用 CLI 算片或新版 Chrome/Edge。';
+      return;
+    }
+    const wasPlaying = state.playing;
+    state.playing = false;
+    soundPlayer.stop();
+    btnExportMp4.disabled = true;
+    const total = currentTotalFrames();
+    const exportSpp = Math.max(2, state.spp);
+    exportProgress.textContent = `初始化 WebCodecs H.264 硬體編碼（${total} 幀 · SPP ${exportSpp}）…`;
+    try {
+      const t0 = performance.now();
+      const blob = await window.WebCodecsMp4Exporter.exportCanvasToMp4({
+        canvas,
+        totalFrames: total,
+        fps: META.fps,
+        bitrate: 14_000_000,
+        renderFrame: (f) => window.renderFrame(f, { spp: exportSpp }),
+        onProgress: (done, all) => {
+          exportProgress.textContent = `硬體編碼中 ${done}/${all} 幀（${((done / all) * 100).toFixed(0)}%）…`;
+        }
+      });
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      const a = document.createElement('a');
+      a.download = `${state.filmMode ? 'pointcloud-film' : engine.presetId}-${W}x${H}-spp${exportSpp}.mp4`;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      exportProgress.textContent = `完成！已下載 ${(blob.size / 1048576).toFixed(2)} MB MP4（耗時 ${sec}s）`;
+    } catch (err) {
+      exportProgress.textContent = `匯出失敗：${err.message}`;
+    } finally {
+      btnExportMp4.disabled = false;
+      state.playing = wasPlaying;
+      syncUI();
+    }
+  });
+
+  // 滑鼠拖曳微調視角 + 滾輪縮放
+  let drag = null;
+  stageBox.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY, yaw: engine.userOverrides.orbitYawOffset, pitch: engine.userOverrides.orbitPitchOffset };
+    stageBox.setPointerCapture(e.pointerId);
+  });
+  stageBox.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    engine.setOverrides({
+      orbitYawOffset: drag.yaw - (e.clientX - drag.x) * 0.005,
+      orbitPitchOffset: drag.pitch + (e.clientY - drag.y) * 0.004
+    });
+    if (!state.playing) window.renderFrame(state.frame);
+  });
+  stageBox.addEventListener('pointerup', () => { drag = null; });
+  stageBox.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const nextZoom = Math.max(0.5, Math.min(2.0, engine.userOverrides.zoomMul * (1 + Math.sign(e.deltaY) * 0.06)));
+    engine.setOverrides({ zoomMul: nextZoom });
+    if (!state.playing) window.renderFrame(state.frame);
+  }, { passive: false });
+
+  scrub.addEventListener('input', () => {
+    state.playing = false; btnPlay.textContent = '播放';
+    soundPlayer.stop();
+    window.renderFrame(Number(scrub.value));
+  });
+  btnPlay.addEventListener('click', () => {
+    state.playing = !state.playing;
+    btnPlay.textContent = state.playing ? '暫停' : '播放';
+    if (state.playing && state.audioOn) rebuildAudioTrack(true);
+    else soundPlayer.stop();
+  });
+
+  if (storyboardUrl) {
+    const sbRes = await fetch(storyboardUrl);
+    if (!sbRes.ok) throw new Error(`無法載入 storyboard: ${storyboardUrl} (${sbRes.status})`);
+    const sbJson = await sbRes.json();
+    filmTimeline = new window.PointCloudDirector.FilmTimeline(sbJson);
+    window.filmTimeline = filmTimeline;
+    const baseDir = storyboardUrl.includes('/') ? storyboardUrl.slice(0, storyboardUrl.lastIndexOf('/')) : '';
+    await filmTimeline.preloadAssets(baseDir, textOverlay, '../fonts');
+    META.fps = filmTimeline.fps;
+    META.durationFrames = filmTimeline.totalFrames;
+    state.filmMode = true;
+    if (sbJson.output && sbJson.output.spp && !qs.has('spp')) {
+      state.spp = Number(sbJson.output.spp);
+      engine.setSpp(state.spp);
+    }
+  }
+
+  syncUI();
+  window.renderFrame(state.frame);
+  window.__VIDEO_READY__ = true;
+  window.dispatchEvent(new Event('video-ready'));
+
+  let lastTs = performance.now(), acc = 0;
+  function tick(ts) {
+    const dt = Math.min((ts - lastTs) / 1000, 0.1);
+    lastTs = ts;
+    if (state.playing) {
+      acc += dt;
+      if (acc >= 1 / META.fps) {
+        acc -= 1 / META.fps;
+        window.renderFrame((state.frame + 1) % currentTotalFrames());
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
