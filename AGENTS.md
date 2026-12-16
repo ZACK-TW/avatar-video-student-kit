@@ -158,3 +158,15 @@
 4. **跨作業系統相容（Windows / macOS）**：
    - `engine/scripts/render_cdp_parallel.mjs` 已內建自動偵測 Windows、macOS 與 Linux 的 Chrome / Edge 路徑；若學員裝在非預設位置，再設定 `CHROME_PATH` 環境變數即可。
    - 絕對不要在指令裡寫死個人磁碟路徑（如 `C:\Users\user\...`），一律使用專案相對路徑。
+
+---
+
+## 五、學員「安全更新工作包」流程（絕對不覆蓋學員素材與作品）
+
+當學員說「老師有更新」、「幫我更新工作包」或「更新到最新版」時，遵守以下安全更新步驟（動手前一樣先說明並問同意）：
+1. **先向學員說明保護範圍並問同意**：
+   > 「我接下來會從 `https://github.com/ZACK-TW/avatar-video-student-kit` 下載最新版的引擎與指引，**絕對不會動到你原本的『影片專案』和『共用素材庫』**。你同意我現在幫你更新嗎？」
+2. **依資料夾狀態選擇安全更新方式**：
+   - **有 `.git` 資料夾時**：先確認 `git status` 不會影響學員專案，執行 `git pull --ff-only origin main`（**嚴禁執行 `git reset --hard` 或 `git clean -fd`**，避免誤刪學員檔案；若 `--ff-only` 失敗，改走下方 ZIP 安全覆蓋法）。
+   - **沒有 `.git` 資料夾（當初是下載 ZIP 解壓）時**：下載 `https://github.com/ZACK-TW/avatar-video-student-kit/archive/refs/heads/main.zip` 到暫存夾解壓，**只複製覆蓋**以下系統檔：`engine/`、`AGENTS.md`、`CLAUDE.md`、`README.md`、`00_點我檢查電腦環境.bat`、`00_點我檢查電腦環境.command`、`01_點我挑風格與複製指令.html`、`影片專案/_新影片範本/`，完成後刪除暫存 ZIP 與暫存夾。
+3. **回報完成**：確認學員的 `影片專案/` 與 `共用素材庫/` 完整無缺，並簡短告知已完成更新。

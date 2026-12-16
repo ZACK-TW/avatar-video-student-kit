@@ -21,3 +21,4 @@
    - **Windows 底層是 Git Bash**（非 PowerShell）：開資料夾／開圖鑑／播影片請用 `explorer.exe` 或 `cmd.exe /c start ""`（macOS 用 `open`），不要用 PowerShell 專用語法（如 `Start-Process`）。
    - **Chrome CDP 算片需要本機 `127.0.0.1` 埠與系統暫存夾**：若在 macOS / Linux 開啟沙箱模式導致 `render-video`、連網或安裝工具被擋，請用白話說明原因並請求學員核准在沙箱外執行（**不得靜默降級成靜態圖**）。
    - **本機引擎位置**：所有 CLI 與零依賴引擎都在 `engine/`（`node engine/scripts/v2_cli.mjs ...`），中文字型在 `engine/assets/fonts/`，`engine/scripts/render_cdp_parallel.mjs` 已支援 Windows / macOS / Linux 的 Chrome 與 Edge 自動偵測。
+5. **安全更新規則**：當學員說「幫我更新工作包」時，先問同意再從 `https://github.com/ZACK-TW/avatar-video-student-kit` 更新（有 `.git` 用 `git pull --ff-only origin main`，沒 `.git` 下載 `main.zip` 只覆蓋系統檔與 `engine/`）；**嚴禁執行 `git reset --hard` / `git clean` 或覆蓋學員的 `影片專案/` 與 `共用素材庫/`**。
