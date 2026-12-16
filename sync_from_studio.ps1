@@ -99,17 +99,19 @@ if (Test-Path (Join-Path $fontSrc "licenses")) {
 }
 Write-Host "  [OK] assets\fonts (精選 3 套開源中文字型)" -ForegroundColor Green
 
-# 4. 確保學員投放資料夾存在
-$projRoot = Join-Path $PSScriptRoot "我的影片專案"
-$studentDirs = @(
-  "01_把Avatar影片或音檔放這裡",
-  "02_放1到3張你喜歡的風格參考圖",
-  "03_AI預覽截圖確認區",
-  "04_完成影片在這裡",
-  "_工作檔_AI自動管理"
+# 4. 確保共用素材庫與多影片範本資料夾存在
+$sharedDirs = @(
+  "共用素材庫\常用Avatar與Logo",
+  "共用素材庫\常用風格參考圖",
+  "共用素材庫\常用配樂與片頭尾",
+  "影片專案\_新影片範本\01_這支影片的Avatar或音檔",
+  "影片專案\_新影片範本\02_這支影片的風格參考圖",
+  "影片專案\_新影片範本\03_AI預覽截圖確認區",
+  "影片專案\_新影片範本\04_完成影片在這裡",
+  "影片專案\_新影片範本\_工作檔_AI自動管理"
 )
-foreach ($d in $studentDirs) {
-  New-Item -ItemType Directory -Force -Path (Join-Path $projRoot $d) | Out-Null
+foreach ($d in $sharedDirs) {
+  New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot $d) | Out-Null
 }
 
 # 計算總大小
