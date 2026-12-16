@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avatar 編程式影片工作包｜學員課堂說明簡報</title>
+  <style>
+    @font-face {
+      font-family: "KitGothic";
+      src: url("engine/assets/fonts/GenYoGothicTW-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KitGothic";
+      src: url("engine/assets/fonts/GenYoGothicTW-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KitGothic";
+      src: url("engine/assets/fonts/GenYoGothicTW-Heavy.ttf") format("truetype");
+      font-weight: 900;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #0b101b;
+      --paper: #f6f3ec;
+      --card: #ffffff;
+      --ink: #161b26;
+      --muted: #526074;
+      --accent: #2563eb;
+      --accent-2: #ea580c;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --border: #e3dfd5;
+      --dark-card: #131b2e;
+      --dark-border: #253352;
+      --dark-ink: #f1f5f9;
+      --dark-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: "KitGothic", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Deck Stage */
+    .stage {
+      width: 100vw;
+      height: calc(100vh - 58px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 24px 10px;
+    }
+
+    .slide {
+      display: none;
+      width: min(1240px, 100%);
+      height: min(698px, 100%);
+      aspect-ratio: 16 / 9;
+      background: var(--paper);
+      border-radius: 22px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+      padding: 44px 54px;
+      position: relative;
+      overflow: hidden;
+      flex-direction: column;
+      justify-content: space-between;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .slide.active { display: flex; }
+
+    .slide.dark {
+      background: radial-gradient(circle at 85% 15%, #1d2d52 0%, #0d1424 55%, #090d18 100%);
+      color: var(--dark-ink);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Typography */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      width: fit-content;
+    }
+    .slide.dark .eyebrow {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(147, 197, 253, 0.25);
+    }
+    .eyebrow.orange {
+      background: #fff7ed;
+      color: var(--accent-2);
+    }
+
+    h1 {
+      margin: 14px 0 12px;
+      font-size: clamp(32px, 4vw, 52px);
+      font-weight: 900;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      margin: 10px 0 8px;
+      font-size: clamp(24px, 2.7vw, 36px);
+      font-weight: 900;
+      line-height: 1.24;
+    }
+    .lead {
+      font-size: clamp(15px, 1.4vw, 19px);
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.6;
+    }
+    .slide.dark .lead { color: var(--dark-muted); }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin-top: 12px;
+      min-height: 0;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-60-40 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; align-items: stretch; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .slide.dark .card {
+      background: rgba(19, 27, 46, 0.85);
+      border-color: var(--dark-border);
+      box-shadow: none;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card p, .card li {
+      font-size: 14.5px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+    .slide.dark .card p, .slide.dark .card li { color: var(--dark-muted); }
+    .card ul { margin: 8px 0 0; padding-left: 20px; }
+    .card li { margin-bottom: 6px; }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .pill {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .pill.light {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #1e293b;
+    }
+
+    /* Prompt Box & Copy Button */
+    .prompt-wrap {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 18px 22px;
+      border: 1px solid #334155;
+      position: relative;
+    }
+    .prompt-text {
+      font-size: 15.5px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      margin: 0 0 12px;
+    }
+    .copy-btn {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .copy-btn:hover { background: #2563eb; }
+    .copy-btn:active { transform: scale(0.97); }
+    .copy-btn.copied { background: var(--ok); }
+
+    /* Folder Tree */
+    .tree {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 16px;
+      padding: 18px 22px;
+      font-family: "Cascadia Mono", "Consolas", monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+      white-space: pre;
+      overflow: hidden;
+    }
+    .tree .hl-blue { color: #60a5fa; font-weight: 700; }
+    .tree .hl-green { color: #4ade80; font-weight: 700; }
+    .tree .hl-orange { color: #fb923c; font-weight: 700; }
+    .tree .hl-dim { color: #94a3b8; }
+
+    /* Wireframe diagrams */
+    .wf-box {
+      height: 112px;
+      border-radius: 12px;
+      background: #0f172a;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 12px;
+      border: 1px solid #334155;
+    }
+    .wf-host {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #334155, #1e293b);
+      display: flex; align-items: center; justify-content: center;
+      color: #cbd5e1; font-size: 13px; font-weight: 700;
+    }
+    .wf-overlay-card {
+      position: absolute; left: 12px; right: 12px; bottom: 10px; height: 34px;
+      background: rgba(37, 99, 235, 0.92);
+      border-radius: 8px;
+      color: #fff; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; padding: 0 12px;
+    }
+    .wf-mg-bg {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #1d4ed8, #0f172a);
+      padding: 14px;
+      color: #f1f5f9; font-size: 13px; font-weight: 700;
+      line-height: 1.4;
+    }
+    .wf-pip-circle {
+      position: absolute; right: 12px; bottom: 10px; width: 48px; height: 48px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 3px solid #38bdf8;
+      color: #0f172a; font-size: 11px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Check Badges */
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .check-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .check-item strong { font-size: 15px; color: var(--ink); }
+    .check-item span { font-size: 12.5px; color: var(--muted); }
+
+    .callout {
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      margin-top: 14px;
+    }
+    .callout.ok { background: var(--ok-soft); border: 1px solid #bbf7d0; color: #14532d; }
+    .callout.warn { background: var(--warn-soft); border: 1px solid #fde68a; color: #78350f; }
+    .callout.blue { background: var(--accent-soft); border: 1px solid #bfdbfe; color: #1e3a8a; }
+
+    /* Step badges */
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .flow-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .flow-num {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    /* Slide Footer */
+    .slide-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+    .slide.dark .slide-foot {
+      color: var(--dark-muted);
+      border-top-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Bottom Navigation Bar */
+    .nav-bar {
+      height: 58px;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      color: #e2e8f0;
+      position: relative;
+    }
+    .progress-track {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: #1e293b;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #f97316);
+      width: 10%;
+      transition: width 0.25s ease;
+    }
+    .nav-group { display: flex; align-items: center; gap: 10px; }
+    .nav-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 7px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .nav-btn:hover { background: #334155; }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .dots { display: flex; gap: 7px; align-items: center; }
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: #334155;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .dot.active { width: 24px; border-radius: 999px; background: #3b82f6; }
+    .counter { font-size: 13.5px; font-weight: 700; color: #94a3b8; min-width: 60px; text-align: center; }
+
+    @media (max-width: 900px) {
+      .slide { padding: 24px 26px; aspect-ratio: auto; height: 100%; overflow-y: auto; }
+      .grid-2, .grid-3, .grid-60-40, .flow-row, .check-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+
+    <!-- SLIDE 1: 封面 -->
+    <section class="slide dark active">
+      <div>
+        <span class="eyebrow">AVATAR 應用課程 × 編程式影片工作包 v1.0.3</span>
+      </div>
+      <div class="content">
+        <h1>讓你的 Avatar 影片<br><span style="color:#60a5fa;">一鍵升級</span>高質感動態影音</h1>
+        <p class="lead" style="max-width:740px;">
+          專為純新手設計：不用寫程式、不用背終端機指令、不用煩惱配色與排版。<br>
+          只要把 Avatar 影片與 1～3 張喜歡的風格截圖放進資料夾，剩下的交給 AI 助教一步步帶你完成！
+        </p>
+        <div class="tag-row">
+          <span class="pill">✅ 支援 Antigravity</span>
+          <span class="pill">✅ 支援 Codex</span>
+          <span class="pill">✅ 支援 Claude Code</span>
+          <span class="pill">✅ Windows / macOS 通用</span>
+          <span class="pill">✅ 僅 88 MB 零外部套件依賴</span>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>GitHub：github.com/ZACK-TW/avatar-video-student-kit</span>
+        <span>按鍵盤 ← / → 或空白鍵切換投影片 · 按 F 全螢幕</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: 為什麼用這套工作包 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow">01 · 課程銜接</span>
+        <h2>從「單純 Avatar 說話」升級成「專業動態說明片」</h2>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card" style="border-left: 5px solid #94a3b8;">
+            <h3>😅 只有 Avatar 影片常見的困擾</h3>
+            <ul>
+              <li>從頭到尾只有人物在講話，觀眾看 10 秒就容易滑走。</li>
+              <li>想加重點字卡、數據圖表或右下角畫中畫，手動進剪輯軟體調半天。</li>
+              <li>不知道該怎麼配色、選什麼字體，也不知道怎麼跟 AI 描述想要的風格。</li>
+              <li>想用開源工具，光是裝環境、裝字型、打指令就先卡關半小時。</li>
+            </ul>
+          </div>
+          <div class="card" style="border-left: 5px solid #2563eb; background: #f8fbff;">
+            <h3>🚀 接上這套工作包之後</h3>
+            <ul>
+              <li><strong>零程式操作</strong>：全程在對話框回答選擇題，每一步 AI 都會先問同意再動手。</li>
+              <li><strong>看圖學風格</strong>：截 1～3 張喜歡的畫面丟進資料夾，AI 自動吸色與抓排版。</li>
+              <li><strong>三種模式自由選</strong>：人物當底疊字卡 / 縮小加框放角落 / 只用聲音做滿版動態。</li>
+              <li><strong>內建繁體中文字型與引擎</strong>：離線運作不亂碼，多支影片獨立管理不混亂。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>2 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 一句話開局 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow orange">02 · 第一次啟用</span>
+        <h2>只要 3 個動作＋「1 句開局咒語」就能啟動</h2>
+      </div>
+      <div class="content">
+        <div class="flow-row">
+          <div class="flow-card">
+            <span class="flow-num">動作 1</span>
+            <h3 style="margin:0 0 6px;font-size:16px;">在電腦建一個空白資料夾</h3>
+            <p style="margin:0;font-size:13.5px;color:var(--muted);">名字自己取（例如 <code>我的影片工作室</code>），<strong>不需要跟老師取一樣</strong>！</p>
+          </div>
+          <div class="flow-card">
+            <span class="flow-num">動作 2</span>
+            <h3 style="margin:0 0 6px;font-size:16px;">用你的 AI 工具打開它</h3>
+            <p style="margin:0;font-size:13.5px;color:var(--muted);">無論你用 <strong>Antigravity、Codex 或 Claude Code</strong>，打開這個資料夾即可。</p>
+          </div>
+          <div class="flow-card">
+            <span class="flow-num">動作 3</span>
+            <h3 style="margin:0 0 6px;font-size:16px;">貼上這一句開局咒語</h3>
+            <p style="margin:0;font-size:13.5px;color:var(--muted);">就算沒裝 Git 也能自動下載 ZIP 解壓，接著 AI 助教直接接手！</p>
+          </div>
+        </div>
+        <div class="prompt-wrap">
+          <p class="prompt-text" id="bootPrompt">請幫我把 https://github.com/ZACK-TW/avatar-video-student-kit 的內容下載到目前這個資料夾（如果沒有 git，請直接下載 main 分支的 ZIP 解壓到目前資料夾並清理暫存檔）。下載完成後，請完整閱讀 AGENTS.md，並嚴格按照裡面的第 0 步開始一步一步帶我做 Avatar 影片，每一步動手前都先說明並問我是否同意。</p>
+          <button class="copy-btn" onclick="copyById('bootPrompt', this)">📋 一鍵複製這句開局咒語</button>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>3 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 資料夾架構與命名建議 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow">03 · 檔案管理</span>
+        <h2>共通素材不重複放 × 每支影片各自獨立建夾</h2>
+      </div>
+      <div class="content">
+        <div class="grid-60-40">
+          <div class="tree"><span class="hl-blue">我的影片工作室/</span>  <span class="hl-dim">← 名字自己取，不用跟老師一樣！</span>
+├── <span class="hl-dim">engine/</span>                <span class="hl-dim">← 共用引擎與中文字型（不動它）</span>
+├── <span class="hl-green">共用素材庫/</span>            <span class="hl-dim">← 跨影片共用，不重複複製！</span>
+│   ├── 常用Avatar與Logo/   <span class="hl-dim">← 固定 Logo、浮水印</span>
+│   ├── 常用風格參考圖/     <span class="hl-dim">← 頻道固定風格截圖</span>
+│   └── 常用配樂與片頭尾/   <span class="hl-dim">← 固定 BGM</span>
+└── <span class="hl-orange">影片專案/</span>              <span class="hl-dim">← 每做一支新片就開一個新夾</span>
+    └── <span class="hl-orange">01_自我介紹/</span>        <span class="hl-dim">← 直接把這支片的素材放這裡</span>
+        ├── 01_這支影片的Avatar或音檔/
+        ├── 02_這支影片的風格參考圖/
+        ├── 03_AI預覽截圖確認區/
+        └── 04_完成影片在這裡/</div>
+          <div class="card">
+            <h3>📁 本地資料夾命名 4 個小建議</h3>
+            <ul>
+              <li><strong>完全不用跟老師同名</strong>：照自己方便找的名稱命名即可（例如 <code>01_自我介紹</code>、<code>20261216_開箱</code>）。</li>
+              <li><strong>避開特殊符號</strong>：不要用 <code># % &amp; ? * / \ : | &lt; &gt;</code>（特別是 <code>#</code> 與 <code>%</code> 會影響瀏覽器算片讀檔）。</li>
+              <li><strong>簡短清楚最穩妥</strong>：中英文＋數字＋底線 <code>_</code> 最好排序。</li>
+              <li><strong>放本機固定位置</strong>：建議放桌面、文件夾或 <code>D:\</code>，避開雲端未常駐本機的 OneDrive / iCloud 同步夾。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>4 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 第 0 步 全程 AI 代勞與環境檢查 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow">04 · 第 0 步自動啟動</span>
+        <h2>不用自己點程式！每次開新對話 AI 自動檢查兩件事</h2>
+      </div>
+      <div class="content">
+        <div class="callout blue" style="margin-top:0;margin-bottom:14px;">
+          <strong>🛡️ 全程「先說明、問同意、再執行」原則：</strong>
+          每次動手前，AI 都會先用白話告訴你「接下來要做什麼、為什麼要做」，等你說 <strong>「好 / 同意」</strong> 才執行——不怕電腦被亂動，也不用自己背指令！
+        </div>
+        <div class="check-grid">
+          <div class="check-item">
+            <strong>🔄 自動檢查更新</strong>
+            <span>比對 GitHub 有無老師新版（離線不卡關）</span>
+          </div>
+          <div class="check-item">
+            <strong>🟢 Node.js (≥ 22)</strong>
+            <span>驅動零依賴算片引擎（低於 22 協助升級）</span>
+          </div>
+          <div class="check-item">
+            <strong>🐍 Python 3</strong>
+            <span>執行語音時間軸對齊與 Whisper 必備</span>
+          </div>
+          <div class="check-item">
+            <strong>🎞️ FFmpeg ＋ ffprobe</strong>
+            <span>抽取音軌、去背、合成最終 MP4 影片</span>
+          </div>
+          <div class="check-item">
+            <strong>🌐 Chrome / Edge</strong>
+            <span>無頭瀏覽器逐幀高畫質算繪動畫</span>
+          </div>
+          <div class="check-item">
+            <strong>🎙️ Whisper + Large 模型</strong>
+            <span>語音精準轉繁中字幕（約 1.5~3 GB，已有 SRT 可略過）</span>
+          </div>
+        </div>
+        <div class="callout warn">
+          <strong>💡 課前小提醒：</strong>Whisper Large 模型第一次下載約需幾分鐘，建議上課前先在家跑一次開局咒語把環境裝好，現場就能直接做片！
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>5 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: 第 1 & 2 步 比例與三種呈現模式 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow">05 · 第 1 &amp; 2 步</span>
+        <h2>先選「直幅／橫幅比例」，再選「有人／無人」3 種玩法</h2>
+      </div>
+      <div class="content">
+        <div class="callout blue" style="margin-top:0;margin-bottom:16px;">
+          <strong>📐 為什麼 AI 會「最先問比例」？</strong>
+          因為 <strong>16:9 橫式</strong>（YouTube / 簡報）與 <strong>9:16 直式</strong>（Reels / Shorts）的安全區不同——直式右側有按讚按鈕、底部有說明區，先定比例才能幫人物留對位置！
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="wf-box">
+              <div class="wf-host">Avatar 滿版講述</div>
+              <div class="wf-overlay-card">重點字卡 / 透明動態圖表疊加</div>
+            </div>
+            <h3>模式 A｜人物當底</h3>
+            <p>保留完整 Avatar 畫面，講到重點時在避開五官的位置跳出質感透明字卡（<strong>不需要去背也能做</strong>）。</p>
+          </div>
+          <div class="card">
+            <div class="wf-box">
+              <div class="wf-mg-bg">滿版編程式動態畫面<br>標題・數據・轉場</div>
+              <div class="wf-pip-circle">人物框</div>
+            </div>
+            <h3>模式 B｜角落加框</h3>
+            <p>動態畫面為主，Avatar 縮小加主題色邊框放角落（圓框 / 圓角方框任選，直式自動避開右側按鈕）。</p>
+          </div>
+          <div class="card">
+            <div class="wf-box">
+              <div class="wf-mg-bg" style="display:flex;align-items:center;justify-content:center;text-align:center;">全螢幕動態排版與圖解<br>（只用 Avatar 語音／純音檔）</div>
+            </div>
+            <h3>模式 C｜只用聲音</h3>
+            <p>不露臉，直接抽出 Avatar 影片裡的聲音檔（或純錄音檔），全畫面交給動態視覺呈現。</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>*(進階選配：也支援 16:9 左右分屏 / 9:16 上下分屏)*</span>
+        <span>6 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: 第 3 步 截圖定風格 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow orange">06 · 第 3 步</span>
+        <h2>說不出想要什麼風格？直接「截 1～3 張圖」給 AI 看！</h2>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <h3>🖼️ 30 秒找風格參考圖口訣</h3>
+            <ul>
+              <li>去 YouTube、IG 或 Pinterest 找到你覺得好看的知識影片或海報。</li>
+              <li>按 <strong>Win + Shift + S</strong>（Mac 按 <strong>Cmd + Shift + 4</strong>）截 1～3 張畫面。</li>
+              <li><strong>優先挑「畫面上有字」的圖</strong>，AI 能一次學到配色、字體粗細跟留白感。</li>
+              <li>放進該支影片資料夾（想全頻道統一風格就放 <code>共用素材庫/常用風格參考圖/</code>）。</li>
+            </ul>
+            <div class="callout ok" style="margin-top:12px;">
+              沒放參考圖也沒關係！AI 會依講稿推薦 3 個白話風格，或主動幫你在瀏覽器打開內建視覺圖鑑讓你挑。
+            </div>
+          </div>
+          <div class="card" style="background:#f8fbff;border-color:#bfdbfe;">
+            <h3>🤖 AI 看到你的截圖後會自動拆解 5 件事</h3>
+            <ul>
+              <li><strong>配色吸取</strong>：抓出背景底色、主字色與 1～2 個強調色。</li>
+              <li><strong>版面骨架</strong>：自動對映內建 12 大平面設計與動態美學藍圖。</li>
+              <li><strong>字體氣質</strong>：依風格挑選隨包開源字型（明體 / 黑體 / 粉圓體）。</li>
+              <li><strong>背景材質</strong>：判斷紙質感、網點、網格或高對比純色。</li>
+              <li><strong>人物框連動</strong>：角落人物邊框自動套用參考圖的強調色！</li>
+            </ul>
+            <p style="margin-top:12px;font-weight:700;color:#1e3a8a;">接著 AI 會用 3 行白話跟你對答案，確認沒理解錯才往下做！</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>7 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: 第 4 & 5 步 定裝預覽與解析度自選 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow">07 · 第 4 &amp; 5 步</span>
+        <h2>先看「3 張定裝預覽圖」，滿意再由你決定輸出解析度</h2>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <span class="flow-num">STEP 4</span>
+            <h3>📸 先出 3 張靜態定裝照確認</h3>
+            <p style="margin-bottom:10px;">正式算片前，AI 會先產出 3 張關鍵畫面預覽圖到 <code>03_AI預覽截圖確認區/</code>，並主動問你要不要幫你直接打開資料夾看圖。</p>
+            <ul>
+              <li>確認字會不會太小或太擠</li>
+              <li>確認配色跟你的參考圖感覺一致</li>
+              <li>確認人物框位置、大小與安全區都沒擋到字</li>
+              <li>不滿意？<strong>換張參考圖或一句話微調</strong>，重看預覽圖只要幾秒鐘！</li>
+            </ul>
+          </div>
+          <div class="card" style="border: 2px solid #2563eb;">
+            <span class="flow-num" style="background:#ea580c;">STEP 5</span>
+            <h3>🎬 解析度由你決定 → 算片並播給你看</h3>
+            <p style="margin-bottom:12px;">定裝照點頭 OK 後，AI <strong>不會擅自決定解析度</strong>，而是直接問你這次要出哪一種：</p>
+            <div style="display:grid;gap:10px;">
+              <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;">
+                <strong>1. 720p（1280×720 / 720×1280）</strong><br>
+                <span style="font-size:13px;color:var(--muted);">算圖較快，適合課堂練習或先看整體流暢度</span>
+              </div>
+              <div style="background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 14px;">
+                <strong>2. 1080p（1920×1080 / 1080×1920）</strong><br>
+                <span style="font-size:13px;color:#1e40af;">標準高畫質，適合直接上傳 YouTube / Reels / Shorts</span>
+              </div>
+            </div>
+            <p style="margin-top:10px;font-size:13.5px;">算完自動存入 <code>04_完成影片在這裡/</code> 並詢問是否直接播放！</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>8 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: 三套工具的沙箱與權限提醒 -->
+    <section class="slide">
+      <div>
+        <span class="eyebrow orange">08 · 權限與沙箱小提醒</span>
+        <h2>看到跳出「權限確認視窗」別緊張！各工具這樣處理</h2>
+      </div>
+      <div class="content">
+        <p class="lead" style="margin-bottom:16px;">因為算片需要啟動你電腦裡的 Chrome 並呼叫 FFmpeg 合成影片，AI 工具出於安全機制會先徵求你的同意：</p>
+        <div class="grid-3">
+          <div class="card" style="border-top: 5px solid #ea580c;">
+            <h3>🟧 Codex 學員</h3>
+            <ul>
+              <li>預設沙箱會擋住<strong>連網下載</strong>與<strong>本機 Chrome 算圖</strong>。</li>
+              <li>跳出權限視窗時請點 <strong>允許（Approve）</strong>，或在設定切到 <strong>Full Access</strong>。</li>
+              <li>若第一步下載就被擋：直接到 GitHub 點綠色 <strong>Code → Download ZIP</strong> 解壓再開即可！</li>
+            </ul>
+          </div>
+          <div class="card" style="border-top: 5px solid #7c3aed;">
+            <h3>🟪 Claude Code 學員</h3>
+            <ul>
+              <li>工作包已內建專用 <code>CLAUDE.md</code>，打開就會自動讀規則。</li>
+              <li>已相容 Windows（Git Bash）與 macOS。</li>
+              <li>算片或開資料夾跳出執行確認時，確認是 AI 剛說明的動作就點允許即可。</li>
+            </ul>
+          </div>
+          <div class="card" style="border-top: 5px solid #2563eb;">
+            <h3>🟦 Antigravity 學員</h3>
+            <ul>
+              <li>打開資料夾自動讀取 <code>AGENTS.md</code>。</li>
+              <li>已相容 Windows PowerShell 5.1 與 macOS。</li>
+              <li>全程看 AI 說明後回答「好」或點確認就能順順走完 5 步！</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>Avatar 編程式影片工作包｜學員說明簡報</span>
+        <span>9 / 10</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: 做第二支片 & 安全更新 -->
+    <section class="slide dark">
+      <div>
+        <span class="eyebrow">09 · 課後持續使用</span>
+        <h2>做下一支新片只要 2 步，更新也不會覆蓋你的作品！</h2>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <h3>🎬 做第 2 支、第 3 支新影片</h3>
+            <ul>
+              <li>在 <code>影片專案/</code> 裡<strong>自己開一個新資料夾</strong>（例如 <code>02_產品介紹</code>）。</li>
+              <li>把這支影片的 Avatar 影片／音檔／風格參考圖直接拖進去。</li>
+              <li>開一個新對話，對 AI 說：</li>
+            </ul>
+            <div class="prompt-wrap" style="margin-top:12px;padding:12px 14px;">
+              <p class="prompt-text" id="newVidPrompt" style="margin:0 0 8px;font-size:15px;">有一支新影片要規劃製作</p>
+              <button class="copy-btn" onclick="copyById('newVidPrompt', this)">📋 複製開新片指令</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>🔄 老師有更新時怎麼辦？</h3>
+            <ul>
+              <li><strong>你不用特地去記！</strong>每次開新對話，AI 第 0 步都會自動幫你檢查老師有沒有發布新版。</li>
+              <li>發現新版時會先問你同意，<strong>只更新系統引擎與指引</strong>。</li>
+              <li>你的 <code>影片專案/</code> 與 <code>共用素材庫/</code> <strong>100% 完整保留</strong>。</li>
+            </ul>
+            <div class="prompt-wrap" style="margin-top:12px;padding:12px 14px;">
+              <p class="prompt-text" id="updatePrompt" style="margin:0 0 8px;font-size:14px;">老師有更新工作包，請幫我從 GitHub 更新到最新版本，但不要動到我原本的「影片專案」和「共用素材庫」。</p>
+              <button class="copy-btn" onclick="copyById('updatePrompt', this)">📋 複製手動更新指令</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-foot">
+        <span>祝大家做出超有質感的 Avatar 動態影片！🚀</span>
+        <span>10 / 10</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Bottom Control Bar -->
+  <nav class="nav-bar">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="nav-group">
+      <button class="nav-btn" id="prevBtn" onclick="go(-1)">← 上一頁</button>
+      <span class="counter" id="counter">1 / 10</span>
+      <button class="nav-btn" id="nextBtn" onclick="go(1)">下一頁 →</button>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="nav-group">
+      <button class="nav-btn" onclick="toggleFullscreen()">⛶ 全螢幕 (F)</button>
+    </div>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dotsWrap = document.getElementById('dots');
+    const counter = document.getElementById('counter');
+    const progressFill = document.getElementById('progressFill');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    let idx = 0;
+
+    slides.forEach((_, i) => {
+      const b = document.createElement('button');
+      b.className = 'dot' + (i === 0 ? ' active' : '');
+      b.title = `第 ${i + 1} 頁`;
+      b.onclick = () => show(i);
+      dotsWrap.appendChild(b);
+    });
+
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('active', i === idx));
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      progressFill.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === slides.length - 1;
+    }
+
+    function go(delta) { show(idx + delta); }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function copyById(id, btn) {
+      const text = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        const old = btn.innerText;
+        btn.innerText = '✅ 已複製！去貼給 AI 吧';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerText = old;
+          btn.classList.remove('copied');
+        }, 1800);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault(); go(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault(); go(-1);
+      } else if (e.key === 'Home') {
+        show(0);
+      } else if (e.key === 'End') {
+        show(slides.length - 1);
+      } else if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      }
+    });
+
+    show(0);
+  </script>
+</body>
+</html>

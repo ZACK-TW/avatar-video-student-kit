@@ -174,5 +174,5 @@
    > 「我接下來會從 `https://github.com/ZACK-TW/avatar-video-student-kit` 下載最新版的引擎與指引，**絕對不會動到你原本的『影片專案』和『共用素材庫』**。你同意我現在幫你更新嗎？」
 2. **依資料夾狀態選擇安全更新方式**：
    - **有 `.git` 資料夾時**：先確認 `git status` 不會影響學員專案，執行 `git pull --ff-only origin main`（**嚴禁執行 `git reset --hard` 或 `git clean -fd`**，避免誤刪學員檔案；若 `--ff-only` 失敗，改走下方 ZIP 安全覆蓋法）。
-   - **沒有 `.git` 資料夾（當初是下載 ZIP 解壓）時**：下載 `https://github.com/ZACK-TW/avatar-video-student-kit/archive/refs/heads/main.zip` 到暫存夾解壓，**只複製覆蓋**以下系統檔：`engine/`、`AGENTS.md`、`CLAUDE.md`、`README.md`、`VERSION.txt`、`00_點我檢查電腦環境.bat`、`00_點我檢查電腦環境.command`、`01_點我挑風格與複製指令.html`、`影片專案/_新影片範本/`，完成後刪除暫存 ZIP 與暫存夾。
+   - **沒有 `.git` 資料夾（當初是下載 ZIP 解壓）時**：下載 `https://github.com/ZACK-TW/avatar-video-student-kit/archive/refs/heads/main.zip` 到暫存夾解壓，**只複製覆蓋**以下系統檔：`engine/`、`AGENTS.md`、`CLAUDE.md`、`README.md`、`VERSION.txt`、`課程說明簡報.html`、`00_點我檢查電腦環境.bat`、`00_點我檢查電腦環境.command`、`01_點我挑風格與複製指令.html`、`影片專案/_新影片範本/`，完成後刪除暫存 ZIP 與暫存夾。
 3. **回報完成**：確認學員的 `影片專案/` 與 `共用素材庫/` 完整無缺，並簡短告知已完成更新。
