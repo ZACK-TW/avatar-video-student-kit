@@ -8,7 +8,9 @@
 
 param(
   [string]$SourceStudio = (Join-Path (Split-Path -Parent $PSScriptRoot) "programmatic-video-studio\programmatic-video"),
-  [string]$TargetEngine = (Join-Path $PSScriptRoot "engine")
+  [string]$TargetEngine = (Join-Path $PSScriptRoot "engine"),
+  [ValidateSet("patch", "minor", "major", "none")]
+  [string]$Bump = "patch"
 )
 
 $ErrorActionPreference = "Stop"
@@ -114,7 +116,31 @@ foreach ($d in $sharedDirs) {
   New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot $d) | Out-Null
 }
 
+# 5. 自動遞增 VERSION.txt 版號（讓 ZIP 與 Git 學員開新對話時都能自動偵測更新）
+$versionFile = Join-Path $PSScriptRoot "VERSION.txt"
+if ($Bump -ne "none") {
+  $major = 1; $minor = 0; $patch = 0
+  if (Test-Path $versionFile) {
+    $raw = (Get-Content $versionFile -Raw).Trim()
+    if ($raw -match '^v(\d+)\.(\d+)\.(\d+)') {
+      $major = [int]$Matches[1]
+      $minor = [int]$Matches[2]
+      $patch = [int]$Matches[3]
+    }
+  }
+  switch ($Bump) {
+    "major" { $major++; $minor = 0; $patch = 0 }
+    "minor" { $minor++; $patch = 0 }
+    "patch" { $patch++ }
+  }
+  $today = Get-Date -Format "yyyy-MM-dd"
+  $newVer = "v$major.$minor.$patch ($today)"
+  Set-Content -Path $versionFile -Value $newVer -Encoding UTF8
+  Write-Host "  [OK] VERSION.txt 已自動更新為：$newVer" -ForegroundColor Green
+}
+
 # 計算總大小
 $totalBytes = (Get-ChildItem $PSScriptRoot -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
 $totalMB = [math]::Round($totalBytes / 1MB, 1)
 Write-Host "`n=== 同步完成！目前學員包總大小：$totalMB MB ===" -ForegroundColor Cyan
+Write-Host "下一步：執行 git add -A; git commit -m `"Update student kit`"; git push origin main 即可發布給學員。" -ForegroundColor Yellow
