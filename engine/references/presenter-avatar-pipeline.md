@@ -82,7 +82,15 @@ node programmatic-video/scripts/v2_cli.mjs presenter-composite `
 
 ---
 
-## 二、進階：在 HTML/Canvas 內與 120 款 MG 同畫布確定性合成（支援 2.5D 去背夾心層與跨鏡平滑轉場）
+## 二、YouTube 音量規範自動標準化（`-14 LUFS / -1.0 dBTP`）
+
+`v2_cli.mjs render-video` 與 `presenter-composite` 均已內建**兩段式線性 EBU R128 響度標準化（Two-pass `loudnorm`）**，成片封裝時預設自動對齊 YouTube / Shorts / Reels 規範（**`-14.0 LUFS`、真峰值上限 `-1.0 dBTP`、LRA `11 LU`**，全靜音音檔自動跳過不報錯）：
+- 預設開箱即用，不需額外傳參數。
+- 若需依片型微調 `± dB`：可加 `--audio-gain +1`（變 `-13 LUFS`）或 `--audio-gain -1.5`（變 `-15.5 LUFS`），或直接指定 `--target-lufs -14 --true-peak -1.0`；若要完全保留原始音量可加 `--no-loudnorm`。
+
+---
+
+## 三、進階：在 HTML/Canvas 內與 120 款 MG 同畫布確定性合成（支援 2.5D 去背夾心層與跨鏡平滑轉場）
 
 若要做到**「全幅開場 → 36/64 分屏 → 圓框浮窗（附真實音訊 RMS 聲波光環）→ 2.5D 去背夾心層（大標題在人物後、數據卡在人物前）」**等動態鏡頭變形，請在場景 HTML 引入 `presenter-layer.js` 並載入 `presenter-prep --to-frames` 產出的透明 PNG 序列：
 

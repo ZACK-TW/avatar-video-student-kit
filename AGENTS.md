@@ -134,6 +134,9 @@
     ```powershell
     node engine/scripts/v2_cli.mjs presenter-composite --mode split-left --bg <main_mg.mp4> --presenter <avatar.mp4> --out 影片專案/<片名>/04_完成影片在這裡/<片名>.mp4 --compact
     ```
+- **YouTube 音量規範自動標準化（預設 `-14 LUFS / -1.0 dBTP`）**：
+  - `render-video` 與 `presenter-composite` 已內建**兩段式線性音量標準化**，成片輸出時預設自動對齊 YouTube / Shorts / Reels 規範（`-14 LUFS`、真峰值上限 `-1.0 dBTP`），避免學員不同 Avatar 平台或麥克風音量忽大忽小。
+  - 若學員覺得成品偏小聲或偏大聲，直接加上 `--audio-gain <±dB>`（例如 `--audio-gain +1` 或 `--audio-gain -1`）重新封裝即可；若學員明確要求保留原始音量則加 `--no-loudnorm`。
 - **必備同步交付正確 SRT 字幕檔**：
   - 每次產出正式成片 `影片專案/<片名>/04_完成影片在這裡/<片名>.mp4` 時，**必須同時產出並放置同名、已校訂正確文字且與正式成片時間軸完全對齊的繁體中文 SRT 檔：`影片專案/<片名>/04_完成影片在這裡/<片名>.srt`（UTF-8 編碼）**。
   - 若正式成片包含片頭、轉場位移或音軌裁切，SRT 時間碼必須以「最終輸出 `.mp4` 的實際時間軸」為準（並核對最後一句時間碼不超過影片總長度）；若是無旁白純文字短片，也要依畫面文字出現時段輸出對應的 `<片名>.srt`。

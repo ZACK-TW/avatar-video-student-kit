@@ -18,6 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildLoudnormFilter, parseLoudnormFlags } from './audio_loudnorm.mjs';
 
 function flag(argv, name, fallback = null) {
   const idx = argv.indexOf(name);
@@ -298,18 +299,26 @@ function cmdComposite(rest) {
     const oChain = `[1:v]scale=${W}:${H},format=rgba[ov]`;
     const filter = `${pChain};${oChain};[base][ov]overlay=0:0:shortest=1:format=auto[vout]`;
 
+    const lnOpts = parseLoudnormFlags(rest);
     const args = ['-y', ...inputArgsFor(pAbs), ...inputArgsFor(oAbs), '-filter_complex', filter, '-map', '[vout]'];
+    let loudnormInfo = { mode: 'none' };
     if (pMeta.hasAudio && audioSrc !== 'overlay') {
-      args.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+      loudnormInfo = buildLoudnormFilter('ffmpeg', pAbs, lnOpts);
+      args.push('-map', '0:a:0');
+      if (loudnormInfo.filter) args.push('-af', loudnormInfo.filter);
+      args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
     } else if (oMeta.hasAudio) {
-      args.push('-map', '1:a:0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+      loudnormInfo = buildLoudnormFilter('ffmpeg', oAbs, lnOpts);
+      args.push('-map', '1:a:0');
+      if (loudnormInfo.filter) args.push('-af', loudnormInfo.filter);
+      args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
     } else {
       args.push('-an');
     }
     args.push(...commonEncode, absOut);
     runOrThrow('ffmpeg', args, 'ffmpeg bg-host 合成');
     const outMeta = probeMedia(absOut);
-    const res = { ok: true, mode, out: absOut, meta: outMeta };
+    const res = { ok: true, mode, out: absOut, loudnorm: loudnormInfo, meta: outMeta };
     console.log(compact ? JSON.stringify(res) : JSON.stringify(res, null, 2));
     return;
   }
@@ -377,14 +386,24 @@ function cmdComposite(rest) {
     ].join(';');
   }
 
+  const lnOpts = parseLoudnormFlags(rest);
   const args = ['-y', ...inputArgsFor(bAbs), ...inputArgsFor(pAbs), '-filter_complex', filter, '-map', '[vout]'];
+  let loudnormInfo = { mode: 'none' };
   if (audioSrc === 'mix' && bMeta.hasAudio && pMeta.hasAudio) {
-    args[args.indexOf(filter)] = `${filter};[0:a][1:a]amix=inputs=2:duration=shortest:dropout_transition=2[aout]`;
+    loudnormInfo = buildLoudnormFilter('ffmpeg', null, lnOpts);
+    const mixSuffix = loudnormInfo.filter ? `,${loudnormInfo.filter}` : '';
+    args[args.indexOf(filter)] = `${filter};[0:a][1:a]amix=inputs=2:duration=shortest:dropout_transition=2:normalize=0${mixSuffix}[aout]`;
     args.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
   } else if ((audioSrc === 'presenter' || (audioSrc === 'auto' && pMeta.hasAudio)) && pMeta.hasAudio) {
-    args.push('-map', '1:a:0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+    loudnormInfo = buildLoudnormFilter('ffmpeg', pAbs, lnOpts);
+    args.push('-map', '1:a:0');
+    if (loudnormInfo.filter) args.push('-af', loudnormInfo.filter);
+    args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
   } else if (bMeta.hasAudio) {
-    args.push('-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+    loudnormInfo = buildLoudnormFilter('ffmpeg', bAbs, lnOpts);
+    args.push('-map', '0:a:0');
+    if (loudnormInfo.filter) args.push('-af', loudnormInfo.filter);
+    args.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
   } else {
     args.push('-an');
   }
@@ -392,7 +411,7 @@ function cmdComposite(rest) {
 
   runOrThrow('ffmpeg', args, `ffmpeg ${mode} 合成`);
   const outMeta = probeMedia(absOut);
-  const res = { ok: true, mode, out: absOut, meta: outMeta };
+  const res = { ok: true, mode, out: absOut, loudnorm: loudnormInfo, meta: outMeta };
   console.log(compact ? JSON.stringify(res) : JSON.stringify(res, null, 2));
 }
 

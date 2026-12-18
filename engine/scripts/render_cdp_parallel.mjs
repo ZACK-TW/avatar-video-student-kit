@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { buildLoudnormFilter, parseLoudnormFlags } from './audio_loudnorm.mjs';
 
 function findFfmpeg() {
   const candidates = [
@@ -293,14 +294,19 @@ async function main() {
     if (audioWav) {
       const durSec = ((endF - startF + 1) / fps).toFixed(3);
       const ssSec = (startF / fps).toFixed(3);
-      const mux = spawnSync(FFMPEG_BIN, [
+      const audioAbs = path.resolve(audioWav);
+      const lnOpts = parseLoudnormFlags(args);
+      const ln = buildLoudnormFilter(FFMPEG_BIN, audioAbs, { ...lnOpts, ss: ssSec, duration: durSec });
+      if (ln.filter) console.log(`[AUDIO LOUDNORM] ${ln.mode} -> target ${ln.targetLufs} LUFS / ${ln.truePeak} dBTP`);
+      const pilotMuxArgs = [
         '-y', '-hide_banner', '-loglevel', 'error',
-        '-i', tmpVid, '-ss', ssSec, '-i', path.resolve(audioWav),
+        '-i', tmpVid, '-ss', ssSec, '-i', audioAbs,
         '-map', '0:v:0', '-map', '1:a:0',
-        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
-        '-t', durSec, '-movflags', '+faststart',
-        outMp4,
-      ], { encoding: 'utf8' });
+        '-c:v', 'copy',
+      ];
+      if (ln.filter) pilotMuxArgs.push('-af', ln.filter);
+      pilotMuxArgs.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-t', durSec, '-movflags', '+faststart', outMp4);
+      const mux = spawnSync(FFMPEG_BIN, pilotMuxArgs, { encoding: 'utf8' });
       fs.rmSync(tmpVid, { force: true });
       if (mux.status !== 0) throw new Error(`音畫封裝失敗: ${mux.stderr}`);
     }
@@ -349,7 +355,13 @@ async function main() {
 
       const muxArgs = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listTxt];
       if (audioWav) {
-        muxArgs.push('-i', path.resolve(audioWav), '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
+        const audioAbs = path.resolve(audioWav);
+        const lnOpts = parseLoudnormFlags(args);
+        const ln = buildLoudnormFilter(FFMPEG_BIN, audioAbs, lnOpts);
+        if (ln.filter) console.log(`[AUDIO LOUDNORM] ${ln.mode} -> target ${ln.targetLufs} LUFS / ${ln.truePeak} dBTP`);
+        muxArgs.push('-i', audioAbs, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy');
+        if (ln.filter) muxArgs.push('-af', ln.filter);
+        muxArgs.push('-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest');
       } else {
         muxArgs.push('-c:v', 'copy');
       }
